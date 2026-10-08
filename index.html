@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyPDF — 강의 PDF 위에 필기하고 페이지마다 녹음하기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* =====================================================================
+   디자인 토큰 — 시안 이미지 기준
+   ===================================================================== */
+:root{
+  --peach:#FDCBBE;       /* 상단 바, 새 노트 버튼 */
+  --peach-hover:#F9B9A8;
+  --peach-soft:#FFE7E0;
+  --slate:#6F778F;       /* 노트 카드 */
+  --slate-dark:#596078;
+  --ink:#111111;
+  --gray:#595959;        /* 제목 입력 안내문, 톱니바퀴 */
+  --rail:#EDEDED;        /* 필기·녹음 영역 배경 */
+  --line:#111111;        /* 구역 경계선 */
+  --white:#FFFFFF;
+  --live:#E2412F;        /* 녹음 중 */
+  --focus:#2F6FD0;
+
+  --font:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--white);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.screen{min-height:100%;display:flex;flex-direction:column}
+
+/* ── 공통 상단 바 ───────────────────────── */
+.topbar{
+  background:var(--peach);display:flex;align-items:center;gap:20px;
+  padding:12px 24px;min-height:96px;position:sticky;top:env(safe-area-inset-top,0px);z-index:30;
+}
+.spacer{flex:1}
+.gear{border:0;background:none;padding:6px;color:var(--gray);display:grid;place-items:center;border-radius:50%}
+.gear svg{width:46px;height:46px;transition:transform .35s}
+.gear:hover svg{transform:rotate(45deg)}
+
+/* 홈: 계정 */
+.account{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.avatar{width:62px;height:62px;border-radius:50%;background:var(--slate);display:grid;place-items:center;overflow:hidden;color:#fff}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar svg{width:34px;height:34px}
+.account-label{font-size:13px;font-weight:700;color:var(--gray)}
+.brand{font-size:28px;font-weight:800;letter-spacing:-.03em;margin-left:6px}
+.brand span{color:var(--slate)}
+
+.sortwrap{position:relative}
+.sortbtn{border:0;background:none;display:flex;align-items:center;gap:6px;font-size:22px;font-weight:700;padding:6px 8px;border-radius:8px}
+.sortbtn:hover{background:var(--peach-hover)}
+.sortbtn svg{width:26px;height:26px}
+.menu{
+  position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:2px solid var(--ink);
+  border-radius:12px;padding:6px;min-width:170px;box-shadow:0 10px 24px rgba(0,0,0,.14);z-index:40;
+}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font-size:16px;font-weight:600}
+.menu button:hover{background:var(--peach-soft)}
+.menu button[aria-checked="true"]::after{content:"  ✓";color:var(--slate-dark)}
+.acct-menu{left:0;right:auto;top:calc(100% + 8px);min-width:240px}
+.acct-menu .who{padding:10px 12px 6px;font-size:13px;color:var(--gray);word-break:break-all}
+
+/* ── 홈 ─────────────────────────────────── */
+.home-main{flex:1;padding:48px 24px 140px}
+.grid{
+  max-width:1110px;margin:0 auto;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:56px 60px;
+}
+.card{position:relative}
+.card-open{display:block;width:100%;border:0;padding:0;background:none;text-align:left}
+.thumb{
+  aspect-ratio:1/1;background:var(--slate) center/contain no-repeat;
+  display:grid;place-items:center;color:#D9DCE6;font-weight:700;font-size:15px;
+  transition:background-color .15s, transform .15s;
+}
+.card-open:hover .thumb{background-color:var(--slate-dark);transform:translateY(-3px)}
+.cap{padding:12px 2px 0}
+.cap strong{display:block;font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap span{display:block;font-size:13px;color:var(--gray)}
+.card-del{
+  position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.88);font-size:18px;font-weight:700;opacity:0;transition:opacity .15s;
+}
+.card:hover .card-del,.card-del:focus-visible{opacity:1}
+
+.empty-home{max-width:640px;margin:8vh auto 0;text-align:center}
+.empty-home h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;letter-spacing:-.035em;line-height:1.22;margin:0 0 16px}
+.empty-home p{font-size:18px;color:var(--gray);margin:0 0 40px}
+
+.pill{
+  border:0;background:var(--peach);color:var(--ink);font-weight:800;border-radius:999px;
+  font-size:30px;letter-spacing:-.02em;padding:20px 44px;transition:background .15s, transform .15s;
+}
+.pill:hover{background:var(--peach-hover);transform:translateY(-1px)}
+.fab{position:fixed;right:28px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:25;box-shadow:0 8px 22px rgba(0,0,0,.18)}
+
+/* ── 편집 화면 ─────────────────────────── */
+.editor-bar{border-bottom:2px solid var(--line);gap:12px}
+.back{border:0;background:none;font-size:40px;line-height:1;padding:0 8px 6px;color:var(--gray);border-radius:8px}
+.back:hover{background:var(--peach-hover)}
+.title-input{
+  flex:1;min-width:0;border:0;background:transparent;font-size:clamp(24px,3vw,38px);
+  font-weight:800;letter-spacing:-.03em;padding:6px 4px;color:var(--ink);
+}
+.title-input::placeholder{color:var(--gray)}
+.title-input:focus{outline:none;border-bottom:2px dashed var(--gray)}
+.pdfbtn{border:0;background:none;padding:2px;border-radius:10px}
+.pdfbtn:hover{background:var(--peach-hover)}
+.pdfbtn svg{width:96px;height:72px;display:block}
+
+.zone-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.zone-head h2{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0}
+.zone-head h2 small{font-size:15px;color:var(--gray);font-weight:700;margin-left:6px}
+
+.colorbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #BDBDBD;padding:0}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.sw-custom{position:relative;width:26px;height:26px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px #BDBDBD;
+  background:conic-gradient(#f44,#fc3,#5d5,#3cf,#46f,#c4f,#f44)}
+.sw-custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.boldbtn{border:1px solid #BDBDBD;background:#fff;border-radius:6px;font-weight:900;width:30px;height:28px;padding:0}
+
+.notes-wrap{position:relative;flex:1;min-height:120px;display:flex}
+.notes{
+  flex:1;overflow:auto;background:#fff;border:1px solid #CFCFCF;border-radius:8px;
+  padding:12px 14px;font-size:15px;line-height:1.75;outline:none;white-space:pre-wrap;word-break:break-word;
+}
+.notes:focus{border-color:var(--ink)}
+.notes[contenteditable="false"]{background:#F7F7F7;color:var(--gray)}
+.notes:empty::before{content:attr(data-placeholder);color:#9A9A9A}
+.jump-mark{
+  position:absolute;left:8px;right:8px;height:26px;border-left:4px solid var(--live);
+  background:rgba(253,203,190,.55);pointer-events:none;border-radius:2px;
+  animation:fadeMark 1.8s ease-out forwards;
+}
+@keyframes fadeMark{0%,55%{opacity:1}100%{opacity:0}}
+
+.recbtn{border:0;background:var(--peach);border-radius:999px;padding:9px 18px;font-weight:800;font-size:15px;white-space:nowrap}
+.recbtn:hover:not(:disabled){background:var(--peach-hover)}
+.recbtn.live{background:var(--live);color:#fff}
+.recbtn:disabled{opacity:.4;cursor:not-allowed}
+.rec-state{font-size:15px;font-weight:700;padding:6px 0 0}
+.rec-state.live{color:var(--live)}
+.rec-state.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--live);margin-right:7px;vertical-align:1px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.rec-sub{font-size:13px;color:var(--gray);min-height:1.5em;margin-bottom:8px}
+.seglist{list-style:none;margin:0;padding:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px}
+.seg{display:flex;align-items:stretch;background:#fff;border:1px solid #CFCFCF;border-radius:10px;overflow:hidden}
+.seg.playing{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--live)}
+.seg-main{flex:1;border:0;background:none;text-align:left;padding:9px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+.seg-main:hover{background:var(--peach-soft)}
+.seg-icon{grid-row:span 2;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px}
+.seg-main b{font-size:15px}
+.seg-main .t{font-size:12.5px;color:var(--gray);grid-column:2}
+.seg-main .d{grid-row:1 / span 2;grid-column:3;font-weight:800;font-variant-numeric:tabular-nums}
+.seg-main .m{grid-column:2;font-size:12px;color:var(--slate-dark);font-weight:600}
+.seg-del{border:0;border-left:1px solid #E3E3E3;background:none;width:38px;font-size:17px;color:var(--gray)}
+.seg-del:hover{background:#FFE5E1;color:var(--live)}
+.seg-empty{font-size:14px;color:var(--gray)}
+
+.save-zone{border-top:2px solid var(--line);padding:14px 20px;background:#F6F6F6;display:flex;flex-direction:column;gap:9px}
+.acct-row{display:flex;align-items:center;gap:9px;font-size:13.5px;min-height:30px}
+.acct-row .mini{width:26px;height:26px;border-radius:50%;background:var(--slate);overflow:hidden;flex:none}
+.acct-row .mini img{width:100%;height:100%;object-fit:cover}
+.acct-row .email{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.linkbtn{border:0;background:none;text-decoration:underline;color:var(--gray);padding:2px 4px;font-size:13px}
+.gbtn{display:flex;align-items:center;gap:9px;border:1px solid #BDBDBD;background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
+.gbtn svg{width:18px;height:18px}
+.where{font-size:13px;color:var(--gray)}
+.where b{color:var(--ink)}
+.savebtn{border:0;background:var(--ink);color:#fff;border-radius:999px;padding:11px;font-weight:800;font-size:16px}
+.savebtn:disabled{opacity:.35;cursor:not-allowed}
+.save-log{font-size:13px;color:var(--gray);min-height:1.4em}
+/* ── 대화상자 ─────────────────────────── */
+dialog{border:0;padding:0;border-radius:20px;max-width:min(560px,calc(100vw - 32px));width:100%;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+dialog::backdrop{background:rgba(20,20,30,.42)}
+.dlg-head{background:var(--peach);padding:20px 24px;display:flex;align-items:center;justify-content:space-between}
+.dlg-head h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.xbtn{border:0;background:none;font-size:28px;line-height:1;color:var(--gray);padding:2px 8px;border-radius:8px}
+.xbtn:hover{background:var(--peach-hover)}
+.dlg-body{padding:22px 24px 26px;display:flex;flex-direction:column;gap:18px;max-height:min(70vh,640px);overflow:auto}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choice{border:2px solid var(--ink);background:#fff;border-radius:14px;padding:18px 16px;text-align:left;display:flex;flex-direction:column;gap:6px}
+.choice:hover{background:var(--peach-soft)}
+.choice .ic{font-size:30px;line-height:1}
+.choice b{font-size:18px}
+.choice small{font-size:13px;color:var(--gray);line-height:1.4}
+.drive-row{display:flex;gap:8px;align-items:center;background:var(--peach-soft);border-radius:12px;padding:12px}
+.drive-row input{flex:1;min-width:0;border:1px solid #BDBDBD;border-radius:8px;padding:9px 11px;background:#fff}
+.drive-row button{border:0;background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;font-weight:700;white-space:nowrap}
+.sub-h{font-size:16px;font-weight:800;margin:4px 0 -6px}
+.recent{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.recent button{width:100%;display:flex;align-items:center;gap:12px;border:1px solid #DADADA;background:#fff;border-radius:10px;padding:10px 12px;text-align:left}
+.recent button:hover{border-color:var(--ink);background:var(--peach-soft)}
+.recent .ic{font-size:20px;width:24px;text-align:center}
+.recent .nm{flex:1;min-width:0}
+.recent .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent .nm span{font-size:12.5px;color:var(--gray)}
+.recent .when{font-size:12.5px;color:var(--gray);white-space:nowrap}
+.note-hint{font-size:13px;color:var(--gray);margin:0}
+
+/* 설정: 오른쪽에서 밀려 나오는 패널 */
+dialog.sheet{margin:0 0 0 auto;height:100%;max-height:100%;max-width:min(420px,100vw);border-radius:0;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+dialog.sheet[open]{animation:slideIn .22s ease-out}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}}
+.opt{border:1px solid #DADADA;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.check{display:flex;gap:11px;align-items:flex-start;font-weight:700;font-size:16px;cursor:pointer}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+.check.off{opacity:.4;cursor:not-allowed}
+.range-row{display:flex;align-items:center;gap:12px;padding-left:31px}
+.range-row input{flex:1;accent-color:var(--live)}
+.range-row output{font-weight:800;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.opt p{margin:0 0 0 31px;font-size:13px;color:var(--gray)}
+
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-weight:600;font-size:14px;z-index:100;
+  max-width:calc(100vw - 32px);text-align:center;animation:toastIn .2s ease-out}
+@keyframes toastIn{from{transform:translate(-50%,10px);opacity:0}}
+
+/* =====================================================================
+   편집 화면 (2차 개편)
+   ===================================================================== */
+#editor.screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.editor-bar{position:relative;top:0;min-height:84px;padding:8px 20px;flex:none}
+.editor-bar.folded{display:none}
+.fold{flex:none;display:flex;align-items:center;justify-content:center;width:100%;height:22px;border:0;
+  border-bottom:2px solid var(--line);background:var(--peach);color:var(--gray);font-size:15px;line-height:1;padding:0}
+.fold:hover{background:var(--peach-hover)}
+
+.workspace{flex:1;display:flex;min-height:0;min-width:0}
+
+/* 경계선: 폭이 0인 막대 + 넓은 손잡이 영역. 끌어서 크기 조절 */
+.split{position:relative;flex:none;width:0;z-index:6;touch-action:none}
+.split::before{content:"";position:absolute;top:0;bottom:0;left:-5px;width:11px;cursor:col-resize}
+.split:hover::before,.split.drag::before{background:rgba(226,65,47,.35)}
+.split.h{width:auto;height:0}
+.split.h::before{top:-5px;bottom:auto;left:0;right:0;width:auto;height:11px;cursor:row-resize}
+
+/* 왼쪽: 녹음 구간 목록 (녹음 패널을 펼쳤을 때만) */
+.segcol{width:var(--segw,190px);flex:none;background:var(--rail);border-right:2px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.segcol h3{margin:0;padding:10px 12px 6px;font-size:15px;font-weight:800}
+.segall{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+.sa{border-top:1px solid #CFCFCF;display:flex;align-items:stretch}
+.sa.sel{background:var(--peach)}
+.sa.playing{box-shadow:inset 4px 0 0 var(--live)}
+.sa-main{flex:1;min-width:0;border:0;background:none;text-align:left;padding:8px 6px 8px 12px}
+.sa-main:hover{background:rgba(253,203,190,.45)}
+.sa-main b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sa-main span{display:block;font-size:12.5px;color:var(--gray);font-variant-numeric:tabular-nums}
+.sa-btn{border:0;background:none;width:26px;color:var(--gray);font-size:13px;padding:0}
+.sa-btn:hover{color:var(--live)}
+.sa-empty{padding:12px;font-size:13px;color:var(--gray)}
+
+/* 가운데: PDF */
+.pdf-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
+.pdf-pane.drag{background:var(--peach-soft)}
+.pdf-empty{margin:auto;text-align:center;padding:40px 16px}
+.pdf-empty h2{font-size:clamp(34px,5vw,64px);font-weight:800;letter-spacing:-.04em;margin:0 0 10px}
+.pdf-empty p{font-size:17px;color:var(--gray);margin:0 0 28px}
+.pdf-empty .pill{font-size:22px;padding:15px 34px}
+.pdf-stage{flex:1;min-height:0;position:relative;display:flex}
+.pdf-view{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+#pdfCanvas{display:block;border:1px solid #D7D7D7;box-shadow:0 4px 16px rgba(0,0,0,.08);background:#fff}
+.scroll-view{flex:1;min-width:0;overflow:auto;padding:12px 0 60px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#F2F2F2;position:relative}
+.pg{position:relative;flex:none;background:#fff;border:1px solid #D7D7D7;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.pg canvas{display:block}
+.pg .pgno{position:absolute;left:8px;top:6px;font-size:12px;font-weight:700;color:var(--gray);background:rgba(255,255,255,.85);padding:1px 7px;border-radius:999px}
+.pg-ins{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);z-index:2;border:1px dashed var(--gray);background:#fff;
+  border-radius:999px;padding:2px 12px;font-size:12px;font-weight:700;color:var(--gray);opacity:0;transition:opacity .15s}
+.pg:hover .pg-ins,.pg-ins:focus-visible{opacity:1}
+.live-cap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(92%,860px);z-index:8;pointer-events:none;
+  background:rgba(17,17,17,.84);color:#fff;padding:8px 18px;border-radius:12px;font-size:19px;font-weight:600;line-height:1.4;text-align:center}
+.live-cap i{font-style:normal;opacity:.6}
+
+.navbar{flex:none;border-top:1px solid #DDD;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;align-items:center;background:#fff}
+.navrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+#prevBtn,#nextBtn{border:2px solid var(--ink);background:#fff;border-radius:999px;padding:5px 16px;font-weight:700}
+#prevBtn:disabled,#nextBtn:disabled{opacity:.3;cursor:not-allowed}
+.pageno{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;min-width:96px;text-align:center;cursor:text;border-bottom:2px dashed transparent}
+.pageno:hover{border-bottom-color:var(--gray)}
+.jump-in{width:76px;font-size:17px;font-weight:800;text-align:center;border:2px solid var(--ink);border-radius:8px;padding:2px 4px;font-variant-numeric:tabular-nums}
+.vt{display:inline-flex}
+.vt button{border:1px solid var(--ink);background:#fff;padding:5px 12px;font-weight:700;font-size:13px}
+.vt button:first-child{border-radius:999px 0 0 999px}
+.vt button:last-child{border-radius:0 999px 999px 0;border-left:0}
+.vt button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.tbtn{border:1px solid #BDBDBD;background:#fff;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;white-space:nowrap}
+.tbtn:hover:not(:disabled){border-color:var(--ink)}
+.tbtn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tbtn:disabled{opacity:.4;cursor:not-allowed}
+.blankwrap{position:relative}
+.menu.up{top:auto;bottom:calc(100% + 6px);right:0;min-width:230px}
+.strip{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;max-width:100%;overflow:hidden}
+.chip{flex:none;min-width:30px;height:30px;border:1px solid #C9C9C9;background:#fff;font-size:12px;font-weight:600;padding:0 4px;font-variant-numeric:tabular-nums;border-radius:6px}
+.chip[data-has="1"]{background:var(--peach);border-color:var(--peach-hover)}
+.chip[data-blank="1"]{border-style:dashed}
+.chip.cur{display:inline-grid;place-items:center;border:2px solid var(--ink);font-weight:800;cursor:text;background:#fff}
+.chip.cur[data-has="1"]{background:var(--peach)}
+.chip.cur .jump-in{width:60px;font-size:13px;padding:0 2px}
+.chip.nav{background:#F3F3F3}
+.ins{flex:none;width:14px;height:30px;border:0;background:none;color:#8A8A8A;font-size:14px;padding:0;opacity:.45;line-height:1}
+.ins:hover,.ins:focus-visible{opacity:1;background:var(--peach-soft);color:var(--ink)}
+
+/* 오른쪽: 필기 · 자막 · 녹음 */
+.rail{width:var(--railw,380px);flex:none;background:var(--rail);border-left:2px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.zone{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
+.notes-zone{flex:1}
+.notes-zone .zone-head h2{font-size:22px}
+.cap-zone{flex:none;height:var(--caph,120px);border-top:2px solid var(--line);padding:8px 14px;display:flex;flex-direction:column;min-height:0;background:#F7F7F7}
+.cap-zone.off{display:none}
+.cap-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.cap-head small{color:var(--gray);font-weight:700;margin-left:4px}
+.caplist{list-style:none;margin:0;padding:0;overflow:auto;flex:1;font-size:14px;line-height:1.5}
+.caplist li{display:flex;gap:8px;padding:2px 0;border-bottom:1px dotted #D5D5D5}
+.caplist .ct{flex:none;font-size:12px;color:var(--slate-dark);font-weight:700;font-variant-numeric:tabular-nums;border:0;background:none;padding:2px 0;min-width:44px;text-align:left}
+.caplist button.ct{cursor:pointer;text-decoration:underline dotted}
+.caplist .tx{flex:1;min-width:0;word-break:break-word}
+.caplist .cx{border:0;background:none;color:var(--gray);padding:0 4px}
+.cap-none{color:var(--gray);font-size:13px}
+
+.rec-zone{flex:none;border-top:2px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--rail);overflow:hidden}
+.rec-zone.open{height:var(--rech,320px)}
+.rec-bar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:46px}
+.rec-bar .gear{padding:2px}
+.rec-bar .gear svg{width:28px;height:28px}
+.rec-line{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rec-line.live{color:var(--live)}
+.rec-bar .recbtn{padding:7px 12px;font-size:14px}
+.foldbtn{border:0;background:none;font-size:18px;width:30px;height:30px;color:var(--gray);border-radius:8px;padding:0;flex:none}
+.foldbtn:hover{background:var(--peach-hover)}
+.rec-body{flex:1;min-height:0;overflow:auto;padding:2px 16px 14px;display:none;flex-direction:column;gap:10px}
+.rec-zone.open .rec-body{display:flex}
+.rec-body .sub-h{margin:6px 0 -4px;font-size:15px}
+.rec-body .sub-h small{color:var(--gray);margin-left:4px}
+.rec-body .seglist{flex:none;overflow:visible}
+.seg-edit{border:0;border-left:1px solid #E3E3E3;background:none;width:34px;font-size:14px;color:var(--gray)}
+.seg-edit:hover{background:var(--peach-soft);color:var(--ink)}
+.cc-box{background:#fff;border:1px solid #CFCFCF;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.cc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.cc-row b{min-width:62px}
+.cc-hint{margin:0;font-size:12px;color:var(--gray);line-height:1.45}
+.rec-body .save-zone{border:1px solid #CFCFCF;border-radius:12px;padding:12px}
+
+/* 아래: 전체 녹음 타임라인 */
+.timeline{flex:none;display:flex;align-items:center;gap:14px;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--line);background:#fff}
+.tl-play{width:40px;height:40px;border:0;background:none;font-size:30px;line-height:1;flex:none;padding:0;border-radius:50%}
+.tl-play:hover{background:var(--peach-soft)}
+.tl-track{position:relative;flex:1;height:44px;touch-action:none}
+.tl-rail{position:absolute;left:0;right:0;top:18px;height:8px;background:var(--peach-soft);border:1px solid #E5C9C0;border-radius:4px}
+.tl-blk{position:absolute;top:18px;height:8px;background:#EBC3B7;border-right:2px solid #fff;cursor:pointer;padding:0;border-top:0;border-bottom:0;border-left:0;min-width:2px}
+.tl-blk:nth-of-type(even){background:#E3B3A5}
+.tl-blk.sel{background:#F2A28C}
+.tl-win{position:absolute;top:18px;height:8px;background:var(--ink);pointer-events:none}
+.tl-head{position:absolute;top:8px;width:2px;height:28px;margin-left:-1px;background:var(--live);display:none;pointer-events:none;z-index:2}
+.tl-h{position:absolute;top:9px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#EDEDED;border:2px solid var(--ink);cursor:ew-resize;touch-action:none;z-index:3;padding:0}
+.tl-h:focus-visible{outline:3px solid var(--focus)}
+.tl-time{flex:none;min-width:150px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700}
+.tl-time small{display:block;font-weight:600;color:var(--gray)}
+
+@media (max-width:900px){
+  #editor.screen{height:auto;min-height:100vh;overflow:visible}
+  .workspace{flex-direction:column}
+  .split{display:none}
+  .segcol{width:auto;max-height:200px;border-right:0;border-bottom:2px solid var(--line)}
+  .pdf-pane{min-height:60vh}
+  .rail{width:auto;border-left:0;border-top:2px solid var(--line);min-height:460px}
+  .rec-zone.open{height:380px}
+  .timeline{flex-wrap:wrap}
+  .topbar{min-height:76px;padding:10px 14px;gap:10px}
+  .brand{font-size:22px}
+  .sortbtn{font-size:16px}
+  .gear svg{width:36px;height:36px}
+  .avatar{width:48px;height:48px}
+  .pdfbtn svg{width:72px;height:54px}
+  .pill{font-size:22px;padding:15px 30px}
+  .choices{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- 아이콘 묶음 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 3v18M3 17l4 4 4-4M17 21V3M13 7l4-4 4 4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.3-8 5.2V21h16v-1.8c0-2.9-3.6-5.2-8-5.2z"/></symbol>
+  <symbol id="i-g" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></symbol>
+</svg>
+
+<!-- =====================================================================
+     화면 1. 홈
+     ===================================================================== -->
+<section id="home" class="screen">
+  <header class="topbar">
+    <div style="position:relative">
+      <button class="account" id="accountBtn" aria-haspopup="menu">
+        <span class="avatar" id="avatar"><svg><use href="#i-user"/></svg></span>
+        <span class="account-label" id="accountLabel">로그인</span>
+      </button>
+      <div class="menu acct-menu" id="acctMenu" role="menu" hidden>
+        <div class="who" id="acctWho"></div>
+        <button role="menuitem" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+    <div class="brand">Study<span>PDF</span></div>
+    <div class="spacer"></div>
+    <div class="sortwrap">
+      <button class="sortbtn" id="sortBtn" aria-haspopup="menu">
+        <svg><use href="#i-sort"/></svg>정렬방식: <span id="sortLabel">생성순</span>
+      </button>
+      <div class="menu" id="sortMenu" role="menu" hidden>
+        <button role="menuitemradio" data-sort="created">생성순</button>
+        <button role="menuitemradio" data-sort="updated">수정순</button>
+        <button role="menuitemradio" data-sort="title">이름순 (가나다·ABC)</button>
+      </div>
+    </div>
+    <button class="gear" data-open-settings aria-label="설정"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <main class="home-main">
+    <!-- 노트가 하나도 없을 때 -->
+    <div class="empty-home" id="emptyHome" hidden>
+      <h1>강의 PDF 위에 필기하고,<br>페이지마다 설명을 녹음하세요</h1>
+      <p>슬라이드를 넘기면 녹음도 그 페이지에 맞춰 나뉩니다. 복습할 때 녹음을 누르면 그때 쓰던 필기로 바로 돌아갑니다.</p>
+      <button class="pill" data-new-note>+ 새 노트 만들기</button>
+    </div>
+    <!-- 노트가 있을 때: 시안 1 -->
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <button class="pill fab" id="fab" data-new-note hidden>+ 새 노트 만들기</button>
+</section>
+<!-- =====================================================================
+     화면 2. 노트 편집 (시안: 접히는 상·하단, 구간 목록, 하단 타임라인)
+     ===================================================================== -->
+<section id="editor" class="screen" hidden>
+  <button class="fold" id="topFold" aria-label="제목·PDF 메뉴 접기/펼치기" aria-expanded="true">⌃</button>
+  <header class="topbar editor-bar" id="edTop">
+    <button class="back" id="backBtn" aria-label="홈으로">‹</button>
+    <input class="title-input" id="titleInput" placeholder="노트 제목을 입력하세요" autocomplete="off">
+    <input type="file" id="pdfFile" accept="application/pdf" hidden>
+    <button class="pdfbtn" id="pdfBtn" aria-label="PDF 불러오기">
+      <svg viewBox="0 0 96 72"><g fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M8 4h28l14 14v30"/><path d="M36 4v14h14"/><path d="M8 4v56c0 4 2 6 6 6h10"/>
+        <path d="M18 26h14M18 34h22M18 42h12"/></g>
+        <text x="26" y="66" font-family="Pretendard,sans-serif" font-size="22" font-weight="800" fill="#111">+PDF</text></svg>
+    </button>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <!-- 왼쪽: 녹음 구간 (녹음 패널을 펼쳤을 때) -->
+    <aside class="segcol" id="segCol" hidden>
+      <h3>녹음 구간</h3>
+      <ul class="segall" id="segAll"></ul>
+    </aside>
+    <div class="split" id="splitL" hidden></div>
+
+    <!-- 가운데: PDF -->
+    <section class="pdf-pane" id="pdfPane">
+      <div class="pdf-empty" id="pdfEmpty">
+        <h2>강의 PDF를 불러오세요</h2>
+        <p>위쪽 +PDF를 누르거나, 파일을 여기로 끌어다 놓으세요.</p>
+        <button class="pill" id="pdfBtn2">PDF 불러오기</button>
+      </div>
+      <div class="pdf-stage" id="pdfStage" hidden>
+        <div class="pdf-view" id="pdfView"><canvas id="pdfCanvas"></canvas></div>
+        <div class="scroll-view" id="scrollView" hidden></div>
+        <div class="live-cap" id="liveCap" hidden></div>
+      </div>
+      <nav class="navbar" id="navbar" hidden>
+        <div class="navrow">
+          <button id="prevBtn">이전</button>
+          <span class="pageno" id="pageNo" role="button" tabindex="0" title="눌러서 쪽 번호를 입력하면 그 쪽으로 이동">1 / 1</span>
+          <button id="nextBtn">다음</button>
+          <span class="vt" role="group" aria-label="보기 방식">
+            <button id="viewPage" aria-pressed="true">쪽 넘기기</button>
+            <button id="viewScroll" aria-pressed="false">스크롤</button>
+          </span>
+          <span class="blankwrap">
+            <button class="tbtn" id="blankBtn" aria-haspopup="menu">＋ 빈 페이지</button>
+            <div class="menu up" id="blankMenu" role="menu" hidden>
+              <button role="menuitem" data-blank="before">현재 쪽 앞에 추가</button>
+              <button role="menuitem" data-blank="after">현재 쪽 뒤에 추가</button>
+              <button role="menuitem" data-blank="at">쪽 번호를 입력해 그 뒤에 추가</button>
+              <button role="menuitem" data-blank="del" id="blankDel" hidden>이 빈 페이지 삭제</button>
+            </div>
+          </span>
+        </div>
+        <div class="strip" id="strip" aria-label="페이지 목록 (색칠된 페이지에 녹음이 있고, 점선은 빈 페이지입니다)"></div>
+      </nav>
+    </section>
+    <div class="split" id="splitR" title="끌어서 PDF·필기 영역 크기 조절"></div>
+
+    <!-- 오른쪽: 필기 · 자막 · 녹음 -->
+    <aside class="rail" id="rail">
+      <section class="zone notes-zone">
+        <div class="zone-head"><h2>필기<small id="notesPage"></small></h2></div>
+        <div class="colorbar" id="colorbar" aria-label="글자 색">
+          <button class="boldbtn" id="boldBtn" aria-label="굵게" aria-pressed="false">B</button>
+          <label class="sw-custom" title="다른 색 고르기"><input type="color" id="customColor" value="#e2412f" aria-label="다른 색 고르기"></label>
+        </div>
+        <div class="notes-wrap" id="notesWrap">
+          <div class="notes" id="notes" contenteditable="false" spellcheck="false"
+               data-placeholder="PDF를 불러오면 페이지마다 따로 필기할 수 있습니다."></div>
+        </div>
+      </section>
+
+      <div class="split h" id="splitC" hidden></div>
+      <section class="cap-zone off" id="capZone" aria-label="이 페이지 자막">
+        <div class="cap-head"><b>자막<small id="capPage"></small></b><button class="linkbtn" id="capClear">이 쪽 자막 지우기</button></div>
+        <ul class="caplist" id="capList"></ul>
+      </section>
+
+      <div class="split h" id="splitB" hidden></div>
+      <section class="rec-zone" id="recZone">
+        <div class="rec-bar">
+          <button class="gear" data-open-settings aria-label="녹음 설정"><svg><use href="#i-gear"/></svg></button>
+          <div class="rec-line" id="recLine">녹음 꺼짐</div>
+          <button class="recbtn" id="recBtn" disabled>● 녹음</button>
+          <button class="tbtn" id="saveMini">저장</button>
+          <button class="foldbtn" id="recToggle" aria-expanded="false" aria-label="녹음 패널 펼치기">⌃</button>
+        </div>
+        <div class="rec-body" id="recBody">
+          <div class="rec-state" id="recState">녹음이 꺼져 있습니다</div>
+          <div class="rec-sub" id="recSub"></div>
+
+          <div class="cc-box">
+            <div class="cc-row"><b>실시간 자막</b>
+              <button class="tbtn" id="capOn" aria-pressed="false">음성 인식 꺼짐</button>
+              <button class="tbtn" id="capSave" aria-pressed="true">슬라이드에 자막 저장</button>
+            </div>
+            <div class="cc-row"><b>인식 언어</b>
+              <button class="tbtn" data-lang="ko-KR" aria-pressed="true">한국어</button>
+              <button class="tbtn" data-lang="en-US" aria-pressed="false">English</button>
+            </div>
+            <p class="cc-hint" id="capHint"></p>
+          </div>
+
+          <h3 class="sub-h">이 페이지 녹음<small id="recPage"></small></h3>
+          <ul class="seglist" id="segList"></ul>
+
+          <div class="save-zone">
+            <div class="acct-row" id="railAcct"></div>
+            <div class="where" id="saveWhere"></div>
+            <button class="savebtn" id="saveBtn">저장</button>
+            <div class="save-log" id="saveLog"></div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- 아래: 전체 녹음 타임라인 (녹음 패널을 펼쳤을 때) -->
+  <footer class="timeline" id="timeline" hidden>
+    <button class="tl-play" id="tlPlay" aria-label="선택한 구간 재생">▶</button>
+    <div class="tl-track" id="tlTrack">
+      <div class="tl-rail"></div>
+      <div class="tl-win" id="tlWin"></div>
+      <div class="tl-head" id="tlHead"></div>
+      <button class="tl-h" id="tlA" role="slider" aria-label="구간 시작 지점 (좌우 화살표로 0.5초씩 조절)"></button>
+      <button class="tl-h" id="tlB" role="slider" aria-label="구간 끝 지점 (좌우 화살표로 0.5초씩 조절)"></button>
+    </div>
+    <div class="tl-time" id="tlTime"></div>
+  </footer>
+</section>
+
+<!-- =====================================================================
+     대화상자: 새 노트 — 저장 위치 고르기
+     ===================================================================== -->
+<dialog id="newDlg" aria-labelledby="newDlgTitle">
+  <div class="dlg-head"><h2 id="newDlgTitle">어디에 저장할까요?</h2><button class="xbtn" data-close aria-label="닫기">×</button></div>
+  <div class="dlg-body">
+    <div class="choices">
+      <button class="choice" id="pickLocal">
+        <span class="ic">🖥️</span><b>내 컴퓨터</b>
+        <small id="localHint">폴더를 고르면 노트가 그 안에 저장됩니다</small>
+      </button>
+      <button class="choice" id="pickDrive">
+        <span class="ic"><svg width="30" height="30"><use href="#i-g"/></svg></span><b>Google Drive</b>
+        <small>Google로 로그인하면 내 드라이브에 저장됩니다</small>
+      </button>
+    </div>
+    <div class="drive-row" id="driveRow" hidden>
+      <input id="driveFolder" value="StudyPDF" aria-label="드라이브 폴더 이름">
+      <button id="driveGo">이 폴더로 만들기</button>
+    </div>
+    <h3 class="sub-h" id="recentTitle">최근 저장 위치</h3>
+    <ul class="recent" id="recentList"></ul>
+  </div>
+</dialog>
+
+<!-- =====================================================================
+     대화상자: 설정 (톱니바퀴)
+     ===================================================================== -->
+<dialog id="setDlg" class="sheet" aria-labelledby="setDlgTitle">
+  <div class="dlg-head"><h2 id="setDlgTitle">설정</h2><button class="xbtn" data-close aria-label="닫기">×</button></div>
+  <div class="dlg-body">
+    <div class="opt">
+      <label class="check"><input type="checkbox" id="optCancel"><span id="optCancelText">2초 이내 페이지 이동 시 녹음 취소</span></label>
+      <div class="range-row">
+        <input type="range" id="optSec" min="1" max="10" step="1" aria-label="기준 시간(초)">
+        <output id="optSecOut">2초</output>
+      </div>
+      <p>페이지를 빠르게 넘길 때 생기는 1~2초짜리 녹음 조각을 남기지 않습니다.</p>
+    </div>
+    <div class="opt">
+      <label class="check" id="optMergeLabel"><input type="checkbox" id="optMerge"><span id="optMergeText">2초 이내의 녹음은 이전 페이지 녹음 구간에 추가</span></label>
+      <p>지우는 대신, 넘기는 동안의 설명을 직전에 보던 페이지 녹음 뒤에 이어 붙입니다. 위 항목이 켜져 있을 때만 적용됩니다.</p>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+/* =====================================================================
+   0. 제작자 설정 — 딱 한 번만 입력 (사용자는 보지 않음)
+   ===================================================================== */
+const GOOGLE_CLIENT_ID = '';   // 예: '1234567890-abcdefg.apps.googleusercontent.com'
+
+/* =====================================================================
+   1. 기본 도구
+   ===================================================================== */
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const mmss = ms => { const s = Math.round(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const clock = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const ago = t => {
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return `${m}분 전`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}시간 전`;
+  const d = Math.floor(h / 24);
+  return d < 7 ? `${d}일 전` : new Date(t).toLocaleDateString('ko-KR');
+};
+const safeName = s => (s || '제목 없는 노트').replace(/[\\/:*?"<>|]/g, '_').trim().slice(0, 80) || '노트';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let toastTimer;
+function toast(msg) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
+}
+
+/* =====================================================================
+   2. 브라우저 저장소 (IndexedDB)
+      notes     : 노트 정보 (가벼움)
+      blobs     : PDF·녹음 파일 (무거움, 따로 보관)
+      locations : 최근 저장 위치
+      kv        : 설정, 로그인, 정렬 방식
+   ===================================================================== */
+let _db;
+function db() {
+  return _db ||= new Promise((res, rej) => {
+    const r = indexedDB.open('studypdf', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('notes', { keyPath: 'id' });
+      d.createObjectStore('blobs');
+      d.createObjectStore('locations', { keyPath: 'id' });
+      d.createObjectStore('kv');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function run(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode), req = fn(t.objectStore(store));
+    t.oncomplete = () => res(req?.result);
+    t.onerror = () => rej(t.error);
+  });
+}
+const idb = {
+  get: (s, k) => run(s, 'readonly', o => o.get(k)),
+  all: s => run(s, 'readonly', o => o.getAll()),
+  put: (s, v, k) => run(s, 'readwrite', o => k === undefined ? o.put(v) : o.put(v, k)),
+  del: (s, k) => run(s, 'readwrite', o => o.delete(k)),
+};
+
+/* =====================================================================
+   3. 설정 (톱니바퀴)
+   ===================================================================== */
+const settings = { cancelOn: true, cancelSec: 2, mergeOn: false };
+
+async function loadSettings() {
+  Object.assign(settings, (await idb.get('kv', 'settings')) || {});
+  syncSettingsUI();
+}
+function syncSettingsUI() {
+  const s = settings.cancelSec;
+  $('optCancel').checked = settings.cancelOn;
+  $('optSec').value = s; $('optSec').disabled = !settings.cancelOn;
+  $('optSecOut').textContent = `${s}초`;
+  $('optCancelText').textContent = `${s}초 이내 페이지 이동 시 녹음 취소`;
+  $('optMergeText').textContent = `${s}초 이내의 녹음은 이전 페이지 녹음 구간에 추가`;
+  $('optMerge').checked = settings.mergeOn;
+  $('optMerge').disabled = !settings.cancelOn;
+  $('optMergeLabel').classList.toggle('off', !settings.cancelOn);
+}
+function saveSettings() { idb.put('kv', { ...settings }, 'settings'); syncSettingsUI(); }
+$('optCancel').onchange = e => { settings.cancelOn = e.target.checked; saveSettings(); };
+$('optSec').oninput = e => { settings.cancelSec = +e.target.value; saveSettings(); };
+$('optMerge').onchange = e => { settings.mergeOn = e.target.checked; saveSettings(); };
+
+document.querySelectorAll('[data-open-settings]').forEach(b => b.onclick = () => $('setDlg').showModal());
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+});
+
+/* =====================================================================
+   4. Google 로그인 (사용자는 버튼만 누름)
+   ===================================================================== */
+const SCOPES = 'openid email profile https://www.googleapis.com/auth/drive.file';
+let auth = { token: null, exp: 0, email: '', picture: '' };
+const loggedIn = () => !!auth.token && auth.exp > Date.now() + 60000;
+
+async function loadAuth() {
+  const a = await idb.get('kv', 'auth');
+  if (a) auth = a;
+  renderAccount();
+}
+function login() {
+  return new Promise((res, rej) => {
+    if (!GOOGLE_CLIENT_ID) return rej(new Error('Google 로그인이 아직 설정되지 않았습니다. index.html 맨 위 GOOGLE_CLIENT_ID를 채워 주세요.'));
+    if (!window.google?.accounts?.oauth2) return rej(new Error('Google 로그인 모듈을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.'));
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: SCOPES,
+      login_hint: auth.email || undefined,
+      callback: async r => {
+        if (r.error || !r.access_token) return rej(new Error('로그인이 완료되지 않았습니다.'));
+        auth.token = r.access_token;
+        auth.exp = Date.now() + (r.expires_in || 3600) * 1000;
+        try {
+          const u = await fetch('https://www.googleapis.com/oauth2/v3/userinfo',
+            { headers: { Authorization: `Bearer ${auth.token}` } }).then(x => x.json());
+          auth.email = u.email || ''; auth.picture = u.picture || '';
+        } catch {}
+        await idb.put('kv', { ...auth }, 'auth');
+        renderAccount();
+        res(auth.token);
+      },
+      error_callback: () => rej(new Error('로그인 창이 닫혔습니다.'))
+    });
+    client.requestAccessToken();
+  });
+}
+async function logout() {
+  if (auth.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(auth.token, () => {});
+  auth = { token: null, exp: 0, email: '', picture: '' };
+  await idb.del('kv', 'auth');
+  renderAccount();
+  toast('로그아웃했습니다');
+}
+async function expireAuth() {
+  auth.token = null; auth.exp = 0;
+  await idb.put('kv', { ...auth }, 'auth');
+  renderAccount();
+}
+
+function avatarHTML() {
+  return auth.picture ? `<img src="${esc(auth.picture)}" alt="" referrerpolicy="no-referrer">`
+                      : `<svg><use href="#i-user"/></svg>`;
+}
+function renderAccount() {
+  const ok = loggedIn();
+  $('avatar').innerHTML = ok ? avatarHTML() : `<svg><use href="#i-user"/></svg>`;
+  $('accountLabel').textContent = ok ? '로그인 됨' : '로그인';
+  $('acctWho').textContent = auth.email;
+  const row = $('railAcct');
+  if (ok) {
+    row.innerHTML = `<span class="mini">${avatarHTML()}</span><span class="email"></span><button class="linkbtn" id="railLogout">로그아웃</button>`;
+    row.querySelector('.email').textContent = auth.email || 'Google 계정';
+    $('railLogout').onclick = logout;
+  } else {
+    row.innerHTML = `<button class="gbtn" id="railLogin"><svg><use href="#i-g"/></svg>Google로 로그인</button>`;
+    $('railLogin').onclick = () => login().catch(e => toast(e.message));
+  }
+  renderSaveZone();
+}
+
+$('accountBtn').onclick = e => {
+  e.stopPropagation();
+  if (!loggedIn()) return login().catch(err => toast(err.message));
+  $('acctMenu').hidden = !$('acctMenu').hidden;
+};
+$('logoutBtn').onclick = () => { $('acctMenu').hidden = true; logout(); };
+
+/* =====================================================================
+   5. 홈 — 노트 카드, 정렬
+   ===================================================================== */
+const SORTS = { created: '생성순', updated: '수정순', title: '이름순' };
+let sortMode = 'created';
+
+$('sortBtn').onclick = e => { e.stopPropagation(); $('sortMenu').hidden = !$('sortMenu').hidden; };
+$('sortMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
+  sortMode = b.dataset.sort; idb.put('kv', sortMode, 'sort');
+  $('sortMenu').hidden = true; renderHome();
+});
+document.addEventListener('click', () => { $('sortMenu').hidden = true; $('acctMenu').hidden = true; });
+
+async function renderHome() {
+  const notes = await idb.all('notes');
+  const title = n => n.title || '제목 없는 노트';
+  notes.sort((a, b) =>
+    sortMode === 'title'   ? title(a).localeCompare(title(b), 'ko') :
+    sortMode === 'updated' ? b.updatedAt - a.updatedAt :
+                             b.createdAt - a.createdAt);
+
+  $('sortLabel').textContent = SORTS[sortMode];
+  $('sortMenu').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.sort === sortMode));
+  $('emptyHome').hidden = notes.length > 0;
+  $('grid').hidden = notes.length === 0;
+  $('fab').hidden = notes.length === 0;
+
+  const grid = $('grid'); grid.innerHTML = '';
+  for (const n of notes) {
+    const card = document.createElement('article'); card.className = 'card';
+    const open = document.createElement('button'); open.className = 'card-open';
+    const th = document.createElement('div'); th.className = 'thumb';
+    if (n.thumb) th.style.backgroundImage = `url(${n.thumb})`; else th.textContent = 'PDF 없음';
+    const cap = document.createElement('div'); cap.className = 'cap';
+    const t = document.createElement('strong'); t.textContent = title(n);
+    const where = document.createElement('span');
+    where.textContent = `${n.location.type === 'drive' ? 'Google Drive' : '내 컴퓨터'} › ${n.location.name}`;
+    const when = document.createElement('span');
+    when.textContent = sortMode === 'created' ? `${ago(n.createdAt)} 생성` : `${ago(n.updatedAt)} 수정`;
+    cap.append(t, where, when); open.append(th, cap);
+    open.onclick = () => openNote(n);
+    const del = document.createElement('button'); del.className = 'card-del'; del.textContent = '×';
+    del.setAttribute('aria-label', `${title(n)} 삭제`);
+    del.onclick = () => deleteNote(n);
+    card.append(open, del); grid.appendChild(card);
+  }
+}
+
+async function deleteNote(n) {
+  if (!confirm(`'${n.title || '제목 없는 노트'}'를 이 브라우저에서 지울까요? 이미 저장한 폴더·드라이브 파일은 남습니다.`)) return;
+  for (const s of n.segments) for (const p of s.parts) await idb.del('blobs', p.id);
+  await idb.del('blobs', 'pdf:' + n.id);
+  await idb.del('notes', n.id);
+  renderHome();
+}
+
+/* =====================================================================
+   6. 새 노트 — 저장 위치 고르기 + 최근 위치 10개
+   ===================================================================== */
+const MAX_RECENT = 10;
+document.querySelectorAll('[data-new-note]').forEach(b => b.onclick = openNewDialog);
+
+async function openNewDialog() {
+  $('driveRow').hidden = true;
+  if (!window.showDirectoryPicker) $('localHint').textContent = '이 브라우저는 폴더 선택을 지원하지 않아 압축 파일로 내려받습니다';
+  await renderRecent();
+  $('newDlg').showModal();
+}
+
+async function renderRecent() {
+  const list = (await idb.all('locations')).sort((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT);
+  $('recentTitle').hidden = list.length === 0;
+  const ul = $('recentList'); ul.innerHTML = '';
+  for (const loc of list) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="ic">${loc.type === 'drive' ? '<svg width="20" height="20"><use href="#i-g"/></svg>' : '🖥️'}</span>
+      <span class="nm"><b></b><span>${loc.type === 'drive' ? 'Google Drive' : '내 컴퓨터'}</span></span>
+      <span class="when">${ago(loc.usedAt)}</span>`;
+    b.querySelector('b').textContent = loc.name;
+    b.onclick = async () => {
+      try {
+        if (loc.type === 'drive' && !loggedIn()) await login();
+        await createNote(loc);
+      } catch (e) { toast(e.message); }
+    };
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+$('pickLocal').onclick = async () => {
+  let loc;
+  if (!window.showDirectoryPicker) {
+    loc = (await idb.all('locations')).find(l => l.type === 'local' && !l.handle)
+       || { id: uid(), type: 'local', name: '다운로드 폴더', handle: null };
+  } else {
+    let h;
+    try { h = await window.showDirectoryPicker({ id: 'studypdf', mode: 'readwrite' }); }
+    catch { return; }                                   // 선택 취소
+    for (const l of await idb.all('locations')) {
+      if (l.type === 'local' && l.handle && await l.handle.isSameEntry(h)) { loc = l; break; }
+    }
+    loc ||= { id: uid(), type: 'local', name: h.name, handle: h };
+  }
+  await createNote(loc);
+};
+
+$('pickDrive').onclick = () => { $('driveRow').hidden = false; $('driveFolder').focus(); $('driveFolder').select(); };
+$('driveGo').onclick = async () => {
+  try {
+    if (!loggedIn()) await login();
+    const name = $('driveFolder').value.trim() || 'StudyPDF';
+    const loc = (await idb.all('locations')).find(l => l.type === 'drive' && l.name === name)
+             || { id: uid(), type: 'drive', name, folderId: null };
+    await createNote(loc);
+  } catch (e) { toast(e.message); }
+};
+$('driveFolder').onkeydown = e => { if (e.key === 'Enter') $('driveGo').click(); };
+
+async function createNote(loc) {
+  loc.usedAt = Date.now();
+  await idb.put('locations', loc);
+  const all = (await idb.all('locations')).sort((a, b) => b.usedAt - a.usedAt);
+  for (const old of all.slice(MAX_RECENT)) await idb.del('locations', old.id);
+
+  const note = {
+    id: uid(), title: '', createdAt: Date.now(), updatedAt: Date.now(),
+    location: { type: loc.type, id: loc.id, name: loc.name, handle: loc.handle || null, folderId: loc.folderId || null },
+    notes: {}, segments: [], drive: {}, thumb: null
+  };
+  await idb.put('notes', note);
+  $('newDlg').close();
+  await openNote(note);
+  $('titleInput').focus();
+}
+
+
+/* =====================================================================
+   7. 노트 열기 · PDF · 페이지 구성
+      - 필기·녹음·자막은 "쪽 번호"가 아니라 "페이지 고유 id(pid)"에 붙입니다.
+        그래서 중간에 빈 페이지를 끼워 넣어도 기존 필기·녹음이 밀리지 않습니다.
+      - note.pages = [{id, src}] (PDF 쪽)  /  [{id, blank:true}] (빈 페이지)
+        원래 PDF 쪽의 id는 "1", "2", …(옛 노트와 호환)
+   ===================================================================== */
+const S = {
+  note: null, pdf: null, page: 1, numPages: 0, pdfPages: 0, ratio: 1.414, view: 'page',
+  session: false, stream: null, rec: null, recInfo: null, tick: null,
+  lastKept: null, selSeg: null
+};
+const pgs = () => S.note?.pages || [];
+const pidAt = (pos = S.page) => pgs()[pos - 1]?.id;
+const posOf = (pid, note = S.note) => (note?.pages || []).findIndex(p => p.id === pid) + 1;   // 0이면 없음
+const ratioCache = {};
+
+async function openNote(n) {
+  S.note = n; S.pdf = null; S.page = 1; S.numPages = 0; S.pdfPages = 0; S.lastKept = null; S.selSeg = null;
+  n.captions ||= [];
+  n.segments.forEach(s => { if (!s.pid) s.pid = String(s.page); });      // 1차 버전 노트 호환
+  $('home').hidden = true; $('editor').hidden = false;
+  $('titleInput').value = n.title || '';
+  $('saveLog').textContent = n.savedAt ? `마지막 저장 ${ago(n.savedAt)}` : '';
+  setRecIdle(); $('recSub').textContent = '';
+  setRecOpen(false); setTopFold(false);
+  const pdfBlob = await idb.get('blobs', 'pdf:' + n.id);
+  if (pdfBlob) await loadPdf(pdfBlob); else showPdfEmpty();
+  setTopFold(!!(S.pdf && n.title));            // 이미 제목·PDF가 있으면 상단은 접어서 시작
+  renderSaveZone();
+}
+
+function showPdfEmpty() {
+  $('pdfEmpty').hidden = false; $('pdfStage').hidden = true; $('navbar').hidden = true;
+  $('strip').innerHTML = ''; $('recBtn').disabled = true;
+  $('notes').contentEditable = 'false'; $('notes').innerHTML = '';
+  $('notesPage').textContent = ''; $('recPage').textContent = '';
+  refreshSegments(); renderCaps();
+}
+
+function ensurePages() {
+  const n = S.note;
+  if (!n.pages) {
+    n.pages = [];
+    for (let i = 1; i <= S.pdfPages; i++) n.pages.push({ id: String(i), src: i });
+  } else {                                     // PDF를 더 긴 것으로 바꾼 경우 새 쪽을 뒤에 붙임
+    const have = new Set(n.pages.filter(p => !p.blank).map(p => p.src));
+    for (let i = 1; i <= S.pdfPages; i++) if (!have.has(i)) n.pages.push({ id: String(i), src: i });
+  }
+}
+
+async function loadPdf(blob) {
+  S.pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  S.pdfPages = S.pdf.numPages;
+  ensurePages();
+  S.numPages = pgs().length;
+  S.page = Math.min(Math.max(S.page, 1), S.numPages);
+  const first = await S.pdf.getPage(1), v = first.getViewport({ scale: 1 });
+  S.ratio = v.height / v.width;
+  $('pdfEmpty').hidden = true; $('pdfStage').hidden = false; $('navbar').hidden = false;
+  $('recBtn').disabled = false;
+  $('notes').contentEditable = 'true';
+  $('notes').dataset.placeholder = '이 페이지에 필기하세요. 글자를 선택하고 위의 색을 누르면 색이 바뀌고, 고른 색은 다음 글자와 다른 페이지에도 이어집니다.';
+  setView(S.view);
+  showPageUI();
+}
+
+async function makeThumb() {
+  const p = await S.pdf.getPage(1);
+  const v = p.getViewport({ scale: 1 });
+  const vp = p.getViewport({ scale: 360 / v.width });
+  const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+  await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  return c.toDataURL('image/jpeg', .75);
+}
+
+async function takePdf(file) {
+  if (!file || file.type !== 'application/pdf') return toast('PDF 파일만 불러올 수 있습니다');
+  if (S.pdf && S.note.segments.length &&
+      !confirm('PDF를 바꿔도 페이지별 필기와 녹음은 같은 쪽에 그대로 남습니다. 바꿀까요?')) return;
+  if (S.session) await stopSession();
+  stashNotes();
+  await idb.put('blobs', file, 'pdf:' + S.note.id);
+  if (!S.note.title) { S.note.title = file.name.replace(/\.pdf$/i, ''); $('titleInput').value = S.note.title; }
+  S.note.drive.pdfId = null;
+  S.page = 1;
+  await loadPdf(file);
+  S.note.thumb = await makeThumb();
+  touch();
+}
+$('pdfBtn').onclick = $('pdfBtn2').onclick = () => $('pdfFile').click();
+$('pdfFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; takePdf(f); };
+const pane = $('pdfPane');
+pane.addEventListener('dragover', e => { e.preventDefault(); pane.classList.add('drag'); });
+pane.addEventListener('dragleave', () => pane.classList.remove('drag'));
+pane.addEventListener('drop', e => { e.preventDefault(); pane.classList.remove('drag'); takePdf(e.dataTransfer.files[0]); });
+
+/* ── 그리기: 한 쪽을 canvas에 (빈 페이지 포함) ───────────────── */
+async function ratioOf(pg) {
+  if (pg.blank || pg.src > S.pdfPages) return S.ratio;
+  if (ratioCache[pg.src]) return ratioCache[pg.src];
+  const p = await S.pdf.getPage(pg.src), v = p.getViewport({ scale: 1 });
+  return (ratioCache[pg.src] = v.height / v.width);
+}
+async function drawPage(canvas, pg, cssW) {
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas._task) { try { canvas._task.cancel(); } catch {} canvas._task = null; }
+  if (pg.blank || pg.src > S.pdfPages) {
+    const h = cssW * S.ratio;
+    canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(h * dpr);
+    canvas.style.width = cssW + 'px'; canvas.style.height = h + 'px';
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = '#D0D0D0'; c.textAlign = 'center';
+    c.font = `700 ${Math.round(canvas.width / 24)}px Pretendard, sans-serif`;
+    c.fillText(pg.blank ? '빈 페이지' : '원본 PDF에 없는 쪽', canvas.width / 2, canvas.height / 2);
+    return;
+  }
+  const page = await S.pdf.getPage(pg.src), base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: (cssW / base.width) * dpr });
+  canvas.width = vp.width; canvas.height = vp.height;
+  canvas.style.width = cssW + 'px'; canvas.style.height = (cssW * base.height / base.width) + 'px';
+  const task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+  canvas._task = task;
+  try { await task.promise; } catch (e) { if (e?.name !== 'RenderingCancelledException') console.error(e); }
+}
+
+/* ── 쪽 넘기기 보기: 화면 크기에 맞춰 한 장이 스크롤 없이 보이게 ── */
+let renderSeq = 0;
+async function render() {
+  if (!S.pdf || S.view !== 'page') return;
+  const seq = ++renderSeq, pg = pgs()[S.page - 1];
+  if (!pg) return;
+  const ratio = await ratioOf(pg);
+  if (seq !== renderSeq) return;
+  const box = $('pdfView'), aw = box.clientWidth - 24, ah = box.clientHeight - 24;
+  if (aw < 60 || ah < 60) return;
+  let w = Math.min(aw, 1100);
+  if (w * ratio > ah) w = ah / ratio;
+  await drawPage($('pdfCanvas'), pg, Math.floor(w));
+}
+
+/* ── 스크롤 보기: 위아래로 이어 읽기 (스크롤바를 끌어서 이동) ─── */
+let io = null, scrollLockUntil = 0, drawQ = Promise.resolve();
+const pgEls = [];
+const scrollW = () => Math.max(260, Math.min($('scrollView').clientWidth - 32, 980));
+
+function buildScroll() {
+  const sv = $('scrollView'); sv.innerHTML = ''; pgEls.length = 0; io?.disconnect();
+  const w = scrollW();
+  pgs().forEach((pg, i) => {
+    const wrap = document.createElement('div'); wrap.className = 'pg'; wrap.dataset.pos = i + 1;
+    wrap.style.width = w + 'px'; wrap.style.height = (w * S.ratio) + 'px';
+    const cv = document.createElement('canvas'); wrap.appendChild(cv);
+    const tag = document.createElement('span'); tag.className = 'pgno'; tag.textContent = i + 1; wrap.appendChild(tag);
+    const ins = document.createElement('button'); ins.className = 'pg-ins'; ins.textContent = '＋ 여기에 빈 페이지 추가';
+    ins.onclick = () => insertBlank(i + 1); wrap.appendChild(ins);
+    sv.appendChild(wrap); pgEls.push(wrap);
+  });
+  io = new IntersectionObserver(onIntersect, { root: sv, rootMargin: '700px 0px' });
+  pgEls.forEach(e => io.observe(e));
+}
+function onIntersect(entries) {
+  for (const en of entries) {
+    const wrap = en.target, cv = wrap.firstChild;
+    if (en.isIntersecting) { if (!wrap._on) { wrap._on = true; queueDraw(wrap); } }
+    else if (wrap._on) {                         // 멀어진 쪽은 메모리 반환
+      wrap._on = false;
+      if (cv._task) { try { cv._task.cancel(); } catch {} }
+      cv.width = cv.height = 0;
+    }
+  }
+}
+function queueDraw(wrap) {
+  drawQ = drawQ.then(async () => {
+    if (!wrap._on || !wrap.isConnected) return;
+    const pg = pgs()[wrap.dataset.pos - 1];
+    if (!pg) return;
+    await drawPage(wrap.firstChild, pg, parseFloat(wrap.style.width));
+    wrap.style.height = wrap.firstChild.style.height;
+  }).catch(console.error);
+}
+function scrollToPage(pos) {
+  const el = pgEls[pos - 1]; if (!el) return;
+  scrollLockUntil = Date.now() + 300;
+  $('scrollView').scrollTop = el.offsetTop - 8;
+}
+let scT;
+$('scrollView').addEventListener('scroll', () => { clearTimeout(scT); scT = setTimeout(detectScrollPage, 110); });
+function detectScrollPage() {                    // 화면 위쪽에 걸린 쪽을 "현재 쪽"으로
+  if (S.view !== 'scroll' || Date.now() < scrollLockUntil || !pgEls.length) return;
+  const sv = $('scrollView'), y = sv.scrollTop + sv.clientHeight * .35;
+  let lo = 0, hi = pgEls.length - 1, pos = 1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (pgEls[mid].offsetTop <= y) { pos = mid + 1; lo = mid + 1; } else hi = mid - 1; }
+  if (pos !== S.page) goTo(pos, { fromScroll: true });
+}
+
+function setView(v) {
+  S.view = v; idb.put('kv', v, 'view');
+  $('viewPage').setAttribute('aria-pressed', v === 'page');
+  $('viewScroll').setAttribute('aria-pressed', v === 'scroll');
+  $('pdfView').hidden = v !== 'page'; $('scrollView').hidden = v !== 'scroll';
+  if (!S.pdf) return;
+  if (v === 'page') render(); else { buildScroll(); scrollToPage(S.page); }
+}
+$('viewPage').onclick = () => setView('page');
+$('viewScroll').onclick = () => setView('scroll');
+
+let relT;
+function relayoutSoon() { clearTimeout(relT); relT = setTimeout(relayout, 140); }
+function relayout() {
+  if (!S.pdf || $('editor').hidden) return;
+  if (S.view === 'page') render(); else { buildScroll(); scrollToPage(S.page); }
+}
+new ResizeObserver(relayoutSoon).observe($('pdfStage'));
+
+/* ── 화면 갱신 ────────────────────────────────────────────── */
+function renderNavTexts() {
+  $('pageNo').textContent = `${S.page} / ${S.numPages}`;
+  $('prevBtn').disabled = S.page <= 1;
+  $('nextBtn').disabled = S.page >= S.numPages;
+  $('blankDel').hidden = !pgs()[S.page - 1]?.blank;
+}
+function showPageUI() {
+  savedRange = null;                              // 다른 쪽의 선택 영역을 끌고 오지 않음(색 적용 오류 원인)
+  renderNavTexts();
+  $('notesPage').textContent = `${S.page}쪽`;
+  $('recPage').textContent = ` ${S.page}쪽`;
+  $('notes').innerHTML = S.note.notes[pidAt()] || '';
+  renderStrip(); refreshSegments(); renderCaps();
+}
+
+/* =====================================================================
+   8. 페이지 이동 — 넘길 때마다 녹음을 끊고 새로 시작
+   ===================================================================== */
+let navQueue = Promise.resolve();
+function goTo(target, opts) {                    // 빠른 연타에도 순서대로 처리
+  navQueue = navQueue.then(() => _goTo(typeof target === 'function' ? target() : target, opts || {})).catch(console.error);
+  return navQueue;
+}
+async function _goTo(n, opts) {
+  if (!S.pdf || n < 1 || n > S.numPages || n === S.page) return;
+  stashNotes();
+  if (S.session) await closeSegment();            // 이전 페이지 녹음 마감
+  S.page = n;
+  showPageUI();
+  if (S.view === 'scroll') { if (!opts.fromScroll) scrollToPage(n); } else render();
+  if (S.session) openSegment();                   // 새 페이지 녹음 즉시 시작
+}
+$('prevBtn').onclick = () => goTo(() => S.page - 1);
+$('nextBtn').onclick = () => goTo(() => S.page + 1);
+document.addEventListener('keydown', e => {
+  if ($('editor').hidden || e.target.isContentEditable || /INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
+  if (document.querySelector('dialog[open]') || S.view !== 'page') return;
+  if (['ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); goTo(() => S.page + 1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key))    { e.preventDefault(); goTo(() => S.page - 1); }
+});
+
+/* 쪽 번호를 눌러 입력 → 그 쪽으로 이동 */
+function jumpInput(host) {
+  if (!S.pdf || host.querySelector('input')) return;
+  const old = host.textContent, inp = document.createElement('input');
+  inp.type = 'number'; inp.min = 1; inp.max = S.numPages; inp.value = S.page; inp.className = 'jump-in';
+  inp.setAttribute('aria-label', `이동할 쪽 번호 (1~${S.numPages})`);
+  host.textContent = ''; host.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const end = go => {
+    if (done) return; done = true;
+    const v = parseInt(inp.value, 10);
+    host.textContent = old;
+    if (go && v >= 1 && v <= S.numPages) goTo(v);
+    else if (go) toast(`1~${S.numPages} 사이의 쪽 번호를 입력해 주세요`);
+    renderNavTexts();
+  };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); };
+  inp.onblur = () => end(false);
+}
+$('pageNo').onclick = () => jumpInput($('pageNo'));
+$('pageNo').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpInput($('pageNo')); } };
+
+/* 현재 쪽 기준 앞뒤 6쪽씩만 표시 (사이사이 ＋ 로 빈 페이지 추가) */
+function renderStrip() {
+  const st = $('strip'); st.innerHTML = '';
+  if (!S.pdf || !S.note) return;
+  const a = Math.max(1, S.page - 6), b = Math.min(S.numPages, S.page + 6);
+  const mkBtn = (cls, txt, fn, label) => {
+    const el = document.createElement('button'); el.className = cls; el.textContent = txt; el.onclick = fn;
+    el.setAttribute('aria-label', label); el.title = label; return el;
+  };
+  const mkIns = after => mkBtn('ins', '+', () => insertBlank(after),
+    after === 0 ? '맨 앞에 빈 페이지 추가' : `${after}쪽 뒤에 빈 페이지 추가`);
+  if (a > 1) st.appendChild(mkBtn('chip nav', '«', () => goTo(1), '첫 쪽으로'));
+  st.appendChild(mkIns(a - 1));
+  for (let i = a; i <= b; i++) {
+    const pg = pgs()[i - 1];
+    let el;
+    if (i === S.page) {
+      el = document.createElement('span'); el.className = 'chip cur'; el.setAttribute('role', 'button'); el.tabIndex = 0;
+      el.textContent = i; el.title = '눌러서 쪽 번호 입력';
+      el.onclick = () => jumpInput(el);
+      el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpInput(el); } };
+    } else {
+      el = mkBtn('chip', i, () => goTo(i), `${i}쪽으로 이동${pg.blank ? ' (빈 페이지)' : ''}`);
+    }
+    el.dataset.has = S.note.segments.some(s => s.pid === pg.id) ? '1' : '0';
+    el.dataset.blank = pg.blank ? '1' : '0';
+    st.appendChild(el); st.appendChild(mkIns(i));
+  }
+  if (b < S.numPages) st.appendChild(mkBtn('chip nav', '»', () => goTo(S.numPages), '끝 쪽으로'));
+}
+function refreshStrip() { renderStrip(); }
+
+/* ── 빈 페이지: 페이지 사이 어디든 끼워 넣기 ───────────────── */
+async function insertBlank(afterPos) {
+  if (!S.pdf) return;
+  afterPos = Math.min(Math.max(afterPos, 0), S.numPages);
+  stashNotes();
+  const curId = pidAt();
+  S.note.pages.splice(afterPos, 0, { id: 'b' + uid(), blank: true });
+  S.numPages = S.note.pages.length;
+  S.page = posOf(curId);                          // 보던 쪽은 그대로 유지
+  touch();
+  showPageUI();
+  if (S.view === 'scroll') { buildScroll(); scrollToPage(S.page); } else render();
+  toast(`${afterPos + 1}쪽에 빈 페이지를 넣었습니다`);
+  goTo(afterPos + 1);                             // 바로 필기할 수 있게 새 쪽으로 이동
+}
+async function deleteBlank() {
+  const pg = pgs()[S.page - 1];
+  if (!pg?.blank) return;
+  if (S.note.segments.some(s => s.pid === pg.id)) return toast('이 빈 페이지에 녹음이 있습니다. 녹음 구간을 먼저 지워 주세요.');
+  const hasText = !!(S.note.notes[pg.id] || S.note.captions.some(c => c.pid === pg.id));
+  if (hasText && !confirm('이 빈 페이지의 필기·자막도 함께 지워집니다. 삭제할까요?')) return;
+  if (S.session) await closeSegment();
+  delete S.note.notes[pg.id];
+  S.note.captions = S.note.captions.filter(c => c.pid !== pg.id);
+  S.note.pages.splice(S.page - 1, 1);
+  S.numPages = S.note.pages.length;
+  S.page = Math.min(S.page, S.numPages);
+  touch(); showPageUI();
+  if (S.view === 'scroll') { buildScroll(); scrollToPage(S.page); } else render();
+  if (S.session) openSegment();
+}
+
+$('blankBtn').onclick = e => { e.stopPropagation(); $('blankMenu').hidden = !$('blankMenu').hidden; };
+document.addEventListener('click', () => { $('blankMenu').hidden = true; });
+$('blankMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
+  $('blankMenu').hidden = true;
+  const k = b.dataset.blank;
+  if (k === 'before') insertBlank(S.page - 1);
+  else if (k === 'after') insertBlank(S.page);
+  else if (k === 'del') deleteBlank();
+  else {
+    const v = prompt(`몇 쪽 뒤에 빈 페이지를 넣을까요? (0 = 맨 앞, 1~${S.numPages})`, String(S.page));
+    if (v === null) return;
+    const n = parseInt(v, 10);
+    if (Number.isNaN(n) || n < 0 || n > S.numPages) return toast(`0~${S.numPages} 사이의 숫자를 입력해 주세요`);
+    insertBlank(n);
+  }
+});
+
+
+/* =====================================================================
+   8-1. 접히는 상단·하단, 끌어서 조절하는 경계선
+   ===================================================================== */
+const layout = { railw: 380, segw: 190, rech: 320, caph: 120 };
+let autoFoldBlock = false;
+
+function applyLayout() {
+  const st = $('editor').style;
+  st.setProperty('--railw', layout.railw + 'px'); st.setProperty('--segw', layout.segw + 'px');
+  st.setProperty('--rech', layout.rech + 'px');   st.setProperty('--caph', layout.caph + 'px');
+}
+function setTopFold(fold) {
+  $('edTop').classList.toggle('folded', fold);
+  $('topFold').textContent = fold ? '⌄' : '⌃';
+  $('topFold').setAttribute('aria-expanded', String(!fold));
+  relayoutSoon();
+}
+$('topFold').onclick = () => setTopFold(!$('edTop').classList.contains('folded'));
+
+function setRecOpen(open) {
+  $('recZone').classList.toggle('open', open);
+  $('recToggle').textContent = open ? '⌄' : '⌃';
+  $('recToggle').setAttribute('aria-expanded', String(open));
+  $('recToggle').setAttribute('aria-label', open ? '녹음 패널 접기' : '녹음 패널 펼치기');
+  $('segCol').hidden = !open; $('splitL').hidden = !open; $('splitB').hidden = !open;
+  if (open) refreshSegments(); else $('timeline').hidden = true;
+  relayoutSoon();
+}
+$('recToggle').onclick = () => setRecOpen(!$('recZone').classList.contains('open'));
+
+/* 필기를 시작하면 위·아래가 저절로 들어감 (화살표를 눌러야 다시 나옴) */
+$('notes').addEventListener('focusin', () => {
+  if (autoFoldBlock || document.activeElement === $('titleInput')) return;
+  setTopFold(true); setRecOpen(false);
+});
+
+function initSplitters() {
+  const drag = (el, axis, key, sign, min, max) => el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    const start = axis === 'x' ? e.clientX : e.clientY, base = layout[key];
+    const mv = ev => {
+      const d = (axis === 'x' ? ev.clientX : ev.clientY) - start;
+      layout[key] = Math.round(Math.min(max(), Math.max(min, base + sign * d)));
+      applyLayout();
+    };
+    const up = () => {
+      el.classList.remove('drag');
+      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up);
+      idb.put('kv', { ...layout }, 'layout');
+    };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+  });
+  drag($('splitR'), 'x', 'railw', -1, 280, () => innerWidth * .65);
+  drag($('splitL'), 'x', 'segw', +1, 140, () => 380);
+  drag($('splitB'), 'y', 'rech', -1, 140, () => innerHeight * .75);
+  drag($('splitC'), 'y', 'caph', -1, 70, () => 320);
+}
+
+/* =====================================================================
+   9. 녹음 — 즉시 시작, 짧으면 취소 또는 이전 페이지에 이어 붙임
+   ===================================================================== */
+$('recBtn').onclick = async () => {
+  if (S.session) return stopSession();
+  if (!S.pdf) return;
+  try { S.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return toast('마이크 권한이 필요합니다. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 허용해 주세요.'); }
+  S.session = true; S.lastKept = null;
+  $('recBtn').textContent = '■ 종료'; $('recBtn').classList.add('live');
+  setTopFold(true); setRecOpen(false);            // 녹음 중에는 위·아래를 접어 둠
+  openSegment();
+};
+
+function openSegment() {
+  if (!S.session || !S.stream) return;
+  const rec = new MediaRecorder(S.stream);
+  const chunks = [];
+  const info = { pid: pidAt(), segId: uid(), start: Date.now(), end: 0, noteAt: textLength(), locked: false };
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => finalize(info, new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+  rec.start();
+  S.rec = rec; S.recInfo = info;
+
+  clearInterval(S.tick);
+  const update = () => {
+    const sec = Math.floor((Date.now() - info.start) / 1000);
+    const el = $('recState'); el.className = 'rec-state live';
+    el.textContent = `${posOf(info.pid)}쪽 · 녹음 중 (${sec}초)`;
+    renderRecLine();
+  };
+  update(); S.tick = setInterval(update, 250);
+}
+
+function closeSegment() {
+  return new Promise(res => {
+    clearInterval(S.tick);
+    const rec = S.rec;
+    if (!rec || rec.state === 'inactive') return res();
+    S.recInfo.end = Date.now();
+    rec.addEventListener('stop', () => res(), { once: true });   // finalize 다음에 실행됨
+    rec.stop();
+    S.rec = null;
+  });
+}
+
+async function finalize(info, blob) {
+  const note = S.note;
+  if (!note || !blob.size) return;
+  const ms = (info.end || Date.now()) - info.start;
+  const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
+  const part = { id: uid(), durationMs: ms, startedAt: info.start, mime: blob.type, file: '' };
+  const short = settings.cancelOn && ms < settings.cancelSec * 1000;
+  const secTxt = (ms / 1000).toFixed(1);
+  const where = posOf(info.pid, note);
+
+  if (short && !(settings.mergeOn && S.lastKept)) {
+    $('recSub').textContent = `${where}쪽 ${secTxt}초 녹음은 기준(${settings.cancelSec}초)보다 짧아 지웠습니다`;
+    return;
+  }
+  await idb.put('blobs', blob, part.id);
+
+  if (short) {                                  // 직전 페이지 녹음 뒤에 이어 붙이기
+    const target = S.lastKept;
+    const prevFull = segFull(target);
+    part.file = `p${posOf(target.pid, note)}_${target.id}_${target.parts.length + 1}.${ext}`;
+    target.parts.push(part);
+    if (target.trimB != null && target.trimB >= prevFull) target.trimB = null;   // 끝을 자르지 않았다면 새 조각도 포함
+    note.captions.forEach(c => { if (c.segId === info.segId) { c.segId = target.id; c.offsetMs += prevFull; } });
+    $('recSub').textContent = `${where}쪽 ${secTxt}초 녹음을 ${posOf(target.pid, note)}쪽 녹음 뒤에 이어 붙였습니다`;
+  } else {
+    const seg = { id: info.segId, pid: info.pid, startedAt: info.start, noteAt: info.noteAt, parts: [part], label: '', trimA: 0, trimB: null };
+    part.file = `p${where}_${seg.id}_1.${ext}`;
+    note.segments.push(seg);
+    S.lastKept = seg;
+    $('recSub').textContent = `${where}쪽 녹음 ${mmss(ms)} 저장됨`;
+  }
+  touch(); renderStrip(); refreshSegments();
+}
+
+async function stopSession() {
+  await closeSegment();
+  S.session = false;
+  S.stream?.getTracks().forEach(t => t.stop());
+  S.stream = null; S.recInfo = null;
+  setRecIdle();
+  refreshSegments();
+}
+function setRecIdle() {
+  const el = $('recState'); el.className = 'rec-state';
+  el.textContent = '녹음이 꺼져 있습니다';
+  $('recBtn').textContent = '● 녹음'; $('recBtn').classList.remove('live');
+  renderRecLine();
+}
+addEventListener('beforeunload', e => { if (S.session) { e.preventDefault(); e.returnValue = ''; } });
+
+/* 접힌 한 줄: 몇 번째 구간인지 · 녹음 여부 · 시간 */
+function renderRecLine() {
+  const el = $('recLine'), segs = S.note ? sortedSegs() : [];
+  let txt;
+  if (S.session && S.recInfo) {
+    const sec = Math.floor((Date.now() - S.recInfo.start) / 1000);
+    txt = `● 녹음 중 · ${posOf(S.recInfo.pid)}쪽 · ${mmss(sec * 1000)}`;
+  } else {
+    const i = segs.findIndex(s => s.id === S.selSeg);
+    if (i >= 0) {
+      const [a, b] = segWin(segs[i]);
+      txt = `구간 ${i + 1}/${segs.length} · ${mmss(b - a)}`;
+      el.textContent = txt; el.title = `${txt} (원본 ${mmss(segFull(segs[i]))} 중 ${mmss(a)}~${mmss(b)})`;
+      el.classList.toggle('live', false); return;
+    }
+    else if (segs.length) txt = `녹음 꺼짐 · 구간 ${segs.length}개 · ${mmss(segs.reduce((x, s) => x + effDur(s), 0))}`;
+    else txt = '녹음 꺼짐';
+  }
+  el.textContent = txt; el.title = txt;
+  el.classList.toggle('live', !!S.session);
+}
+
+/* =====================================================================
+   9-1. 실시간 자막 — 브라우저 내장 Web Speech API (한국어 / English)
+        · 음성 인식 켜기/끄기, 슬라이드에 자막 저장 켜기/끄기를 따로 조절
+        · 지원하지 않는 브라우저에서는 버튼이 꺼진 채 안내만 보임
+   ===================================================================== */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const cap = { on: false, save: true, lang: 'ko-KR', r: null, want: false, pid: null, t0: 0, liveT: 0 };
+
+function syncCapUI() {
+  $('capOn').setAttribute('aria-pressed', cap.on);
+  $('capOn').textContent = cap.on ? '음성 인식 켜짐' : '음성 인식 꺼짐';
+  $('capSave').setAttribute('aria-pressed', cap.save);
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === cap.lang));
+  if (!SR) {
+    $('capOn').disabled = $('capSave').disabled = true;
+    document.querySelectorAll('[data-lang]').forEach(b => b.disabled = true);
+    $('capHint').textContent = '이 브라우저는 음성 인식을 지원하지 않습니다. 데스크톱 Chrome 또는 Edge에서 사용해 주세요.';
+  } else {
+    $('capHint').textContent = '한 번에 한 언어만 인식합니다. 인식된 문장은 말하기 시작한 쪽에 붙고, 녹음 중이면 그 녹음 구간의 시간과 연결됩니다. 음성은 브라우저 제공사의 인식 서버로 전송될 수 있습니다.';
+  }
+}
+function saveCapPrefs() { idb.put('kv', { save: cap.save, lang: cap.lang }, 'cap'); }
+
+function setCapOn(on) {
+  if (on && !SR) return toast('이 브라우저는 음성 인식을 지원하지 않습니다');
+  cap.on = on;
+  if (on) startCaps(); else stopCaps();
+  syncCapUI(); renderCaps();
+}
+$('capOn').onclick = () => setCapOn(!cap.on);
+$('capSave').onclick = () => { cap.save = !cap.save; saveCapPrefs(); syncCapUI(); toast(cap.save ? '인식한 자막을 슬라이드에 저장합니다' : '자막을 화면에만 보여 주고 저장하지 않습니다'); };
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+  cap.lang = b.dataset.lang; saveCapPrefs(); syncCapUI();
+  if (cap.on) { stopCaps(); cap.on = true; setTimeout(startCaps, 350); }   // 언어를 바꾸면 다시 시작
+});
+
+function startCaps() {
+  if (!SR || cap.r || !S.note) return;
+  cap.want = true;
+  const r = new SR();
+  r.lang = cap.lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i], txt = res[0].transcript;
+      if (!cap.pid) { cap.pid = pidAt(); cap.t0 = Date.now(); }       // 말하기 시작한 쪽
+      if (res.isFinal) { commitCap(txt.trim(), cap.pid, cap.t0); cap.pid = null; }
+      else interim += txt;
+    }
+    showLive(interim, true);
+  };
+  r.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;       // 조용했을 뿐: 정상
+    const msg = {
+      'not-allowed': '마이크 권한이 막혀 있어 자막을 켤 수 없습니다. 주소창 자물쇠에서 마이크를 허용해 주세요.',
+      'service-not-allowed': '이 브라우저는 음성 인식 서비스를 허용하지 않습니다. Chrome 또는 Edge에서 이용해 주세요.',
+      'network': '음성 인식 서버에 연결하지 못했습니다. 인터넷 연결을 확인하거나 Chrome·Edge에서 이용해 주세요.',
+      'audio-capture': '마이크를 사용할 수 없습니다. 다른 앱이 마이크를 쓰고 있는지 확인해 주세요.'
+    }[e.error] || `음성 인식 오류 (${e.error})`;
+    toast(msg);
+    if (['not-allowed', 'service-not-allowed', 'network', 'audio-capture'].includes(e.error)) setCapOn(false);
+  };
+  r.onend = () => {                               // 침묵 뒤 브라우저가 멈추면 자동 재시작
+    if (cap.r !== r) return;                      // 이미 멈추거나 새로 시작된 인식기의 뒤늦은 종료 신호
+    cap.r = null;
+    if (cap.want && cap.on) setTimeout(() => { if (cap.want && cap.on && !cap.r) startCaps(); }, 300);
+  };
+  try { r.start(); cap.r = r; } catch { cap.r = null; }
+}
+function stopCaps() {
+  cap.want = false; cap.pid = null;
+  try { cap.r?.stop(); } catch {}
+  cap.r = null; showLive('');
+}
+
+function commitCap(text, pid, t0) {
+  if (!text) return;
+  showLive(text, false);
+  if (!cap.save || !S.note || !pid) return;
+  const info = S.recInfo;
+  const linked = S.session && info && info.pid === pid && t0 >= info.start;
+  S.note.captions.push({
+    id: uid(), pid, at: t0, text, lang: cap.lang,
+    segId: linked ? info.segId : null, offsetMs: linked ? t0 - info.start : 0
+  });
+  touch();
+  if (pid === pidAt()) renderCaps();
+}
+
+function showLive(text, interim) {
+  const el = $('liveCap');
+  clearTimeout(cap.liveT);
+  if (!text) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = text;
+  if (interim) el.innerHTML = `<i>${esc(text)}</i>`;
+  else cap.liveT = setTimeout(() => { el.hidden = true; }, 4500);
+}
+
+function renderCaps() {
+  const z = $('capZone');
+  if (!S.note || !S.pdf) { z.classList.add('off'); $('splitC').hidden = true; return; }
+  const pid = pidAt();
+  const list = S.note.captions.filter(c => c.pid === pid).sort((a, b) => a.at - b.at);
+  z.classList.toggle('off', !(cap.on || list.length));
+  $('splitC').hidden = z.classList.contains('off');
+  $('capPage').textContent = ` ${S.page}쪽`;
+  $('capClear').hidden = !list.length;
+  const ul = $('capList'); ul.innerHTML = '';
+  if (!list.length) { ul.innerHTML = '<li class="cap-none">이 쪽에 저장된 자막이 없습니다.</li>'; return; }
+  for (const c of list) {
+    const li = document.createElement('li');
+    const seg = c.segId && S.note.segments.find(s => s.id === c.segId);
+    const t = document.createElement(seg ? 'button' : 'span');
+    t.className = 'ct'; t.textContent = seg ? mmss(c.offsetMs) : clock(c.at).replace(/:\d\d$/, '');
+    if (seg) { t.title = '이 문장이 말해진 시점부터 재생'; t.onclick = () => playSeg(seg, c.offsetMs); }
+    const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = c.text;
+    const x = document.createElement('button'); x.className = 'cx'; x.textContent = '×'; x.setAttribute('aria-label', '이 자막 지우기');
+    x.onclick = () => { S.note.captions = S.note.captions.filter(k => k !== c); touch(); renderCaps(); };
+    li.append(t, tx, x); ul.appendChild(li);
+  }
+  ul.scrollTop = ul.scrollHeight;
+}
+$('capClear').onclick = () => {
+  const pid = pidAt();
+  if (!confirm('이 쪽의 자막을 모두 지울까요?')) return;
+  S.note.captions = S.note.captions.filter(c => c.pid !== pid); touch(); renderCaps();
+};
+
+
+/* =====================================================================
+   10. 녹음 구간 — 목록 · 타임라인 · 재생 · 사후 수정(자르기·이름·삭제)
+       자르기는 원본을 건드리지 않습니다. 구간마다 "시작·끝 지점"만 기록하고,
+       재생·저장 색인(index.json)에 그 지점이 반영됩니다. 언제든 다시 늘릴 수 있습니다.
+   ===================================================================== */
+const sortedSegs = () => (S.note ? [...S.note.segments].sort((a, b) => a.startedAt - b.startedAt) : []);
+const segFull = s => s.parts.reduce((a, p) => a + p.durationMs, 0);
+function segWin(s) {
+  const full = segFull(s);
+  const a = Math.min(Math.max(s.trimA || 0, 0), Math.max(full - 300, 0));
+  const b = Math.min(Math.max(s.trimB ?? full, a + 300), full);
+  return [a, Math.max(b, a)];
+}
+const effDur = s => { const [a, b] = segWin(s); return b - a; };
+const segName = (s, i) => s.label || `구간 ${i}`;
+
+let playingId = null;
+
+function refreshSegments() {
+  const ul = $('segList'), all = $('segAll');
+  ul.innerHTML = ''; all.innerHTML = '';
+  if (!S.note || !S.pdf) { $('timeline').hidden = true; renderRecLine(); return; }
+  const segs = sortedSegs(), pid = pidAt();
+
+  /* 오른쪽 패널: 지금 보는 쪽의 녹음 */
+  const mine = segs.filter(s => s.pid === pid);
+  if (!mine.length) {
+    ul.innerHTML = `<li class="seg-empty">${S.session ? '이 페이지 녹음이 진행 중입니다.' : '이 페이지에 저장된 녹음이 없습니다.'}</li>`;
+  }
+  mine.forEach(seg => {
+    const gi = segs.indexOf(seg) + 1;
+    const li = document.createElement('li');
+    li.className = 'seg' + (playingId === seg.id ? ' playing' : '');
+    li.innerHTML = `
+      <button class="seg-main">
+        <span class="seg-icon">${playingId === seg.id ? '■' : '▶'}</span>
+        <b></b><span class="d">${mmss(effDur(seg))}</span>
+        <span class="t">${clock(seg.startedAt)} 시작</span>
+        ${seg.parts.length > 1 ? `<span class="m">넘기던 중 녹음 ${seg.parts.length - 1}개 이어 붙음</span>` : ''}
+        ${effDur(seg) < segFull(seg) - 50 ? `<span class="m">잘라 낸 구간이 있습니다</span>` : ''}
+      </button>
+      <button class="seg-edit" aria-label="이름 바꾸기">✎</button>
+      <button class="seg-del" aria-label="구간 삭제">×</button>`;
+    li.querySelector('b').textContent = segName(seg, gi);
+    li.querySelector('.seg-main').onclick = () => playingId === seg.id ? stopPlay() : (selectSeg(seg, false), jumpTo(seg));
+    li.querySelector('.seg-edit').onclick = () => renameSeg(seg);
+    li.querySelector('.seg-del').onclick = () => deleteSegment(seg);
+    ul.appendChild(li);
+  });
+
+  /* 왼쪽: 전체 구간 (시간 순서, 누적 시간 범위) */
+  if (!segs.length) all.innerHTML = '<li class="sa-empty">아직 녹음이 없습니다.</li>';
+  let cum = 0;
+  segs.forEach((seg, i) => {
+    const d = effDur(seg), li = document.createElement('li');
+    li.className = 'sa' + (seg.id === S.selSeg ? ' sel' : '') + (playingId === seg.id ? ' playing' : '');
+    li.innerHTML = `<button class="sa-main"><b></b><span>${mmss(cum)}~${mmss(cum + d)} · ${posOf(seg.pid)}쪽</span></button>
+      <button class="sa-btn" aria-label="이름 바꾸기">✎</button><button class="sa-btn" aria-label="구간 삭제">×</button>`;
+    li.querySelector('b').textContent = segName(seg, i + 1);
+    const [bMain, bEdit, bDel] = li.querySelectorAll('button');
+    bMain.onclick = () => selectSeg(seg, true);
+    bEdit.onclick = () => renameSeg(seg);
+    bDel.onclick = () => deleteSegment(seg);
+    all.appendChild(li); cum += d;
+  });
+
+  renderTimeline(); renderRecLine(); renderStrip();
+}
+
+function selectSeg(seg, go) {
+  S.selSeg = seg.id;
+  refreshSegments();
+  if (go) jumpTo(seg);
+}
+async function jumpTo(seg) {
+  if (S.session) return toast('녹음 중에는 재생할 수 없습니다. 녹음을 끝낸 뒤 눌러 주세요.');
+  const pos = posOf(seg.pid);
+  if (pos && pos !== S.page) await goTo(pos);
+  placeCaret(seg.noteAt);
+  playSeg(seg);
+}
+function renameSeg(seg) {
+  const v = prompt('구간 이름을 입력하세요 (비우면 기본 이름)', seg.label || '');
+  if (v === null) return;
+  seg.label = v.trim().slice(0, 40); touch(); refreshSegments();
+}
+async function deleteSegment(seg) {
+  if (!confirm('이 녹음 구간을 지울까요?')) return;
+  if (playingId === seg.id) stopPlay(false);
+  for (const p of seg.parts) { await idb.del('blobs', p.id); bufCache.delete(p.id); }
+  S.note.segments = S.note.segments.filter(s => s !== seg);
+  S.note.captions.forEach(c => { if (c.segId === seg.id) { c.segId = null; c.offsetMs = 0; } });
+  if (S.lastKept === seg) S.lastKept = null;
+  if (S.selSeg === seg.id) S.selSeg = null;
+  touch(); refreshSegments(); renderCaps();
+}
+
+/* ── 재생 엔진: 디코딩한 소리를 잘라 낸 구간만 이어서 재생 ─── */
+let ac = null, curSrc = null, fbAudio = null, playToken = 0, playInfo = null, raf = 0;
+const bufCache = new Map();
+
+async function getBuf(part) {
+  if (bufCache.has(part.id)) return bufCache.get(part.id);
+  const b = await idb.get('blobs', part.id);
+  if (!b) return null;
+  ac ||= new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ac.decodeAudioData(await b.arrayBuffer());
+  bufCache.set(part.id, buf);
+  return buf;
+}
+function playFallback(part) {                    // 디코딩이 안 되는 브라우저: 자르기 없이 통째 재생
+  return new Promise(async res => {
+    const b = await idb.get('blobs', part.id);
+    if (!b) return res();
+    const url = URL.createObjectURL(b);
+    fbAudio = new Audio(url);
+    fbAudio.onended = fbAudio.onerror = () => { URL.revokeObjectURL(url); res(); };
+    fbAudio.play().catch(res);
+  });
+}
+
+async function playSeg(seg, fromMs) {
+  if (S.session) return toast('녹음 중에는 재생할 수 없습니다. 녹음을 끝낸 뒤 눌러 주세요.');
+  stopPlay(false);
+  const token = ++playToken;
+  playingId = seg.id; S.selSeg = seg.id;
+  refreshSegments();
+  const [a, b] = segWin(seg);
+  const start = fromMs == null ? a : Math.min(Math.max(fromMs, a), Math.max(b - 200, a));
+  ac ||= new (window.AudioContext || window.webkitAudioContext)();
+  try { if (ac.state === 'suspended') await ac.resume(); } catch {}
+  let off = 0;
+  for (const p of seg.parts) {
+    const pa = off, pb = off + p.durationMs; off = pb;
+    if (pb <= start || pa >= b) continue;
+    const from = Math.max(start, pa) - pa, to = Math.min(b, pb) - pa;
+    let buf = null, failed = false;
+    try { buf = await getBuf(p); } catch { failed = true; }
+    if (token !== playToken) return;
+    if (failed) { await playFallback(p); if (token !== playToken) return; continue; }
+    if (!buf) continue;
+    const dur = Math.min((to - from) / 1000, buf.duration - from / 1000);
+    if (dur <= 0) continue;
+    await new Promise(res => {
+      const src = ac.createBufferSource();
+      src.buffer = buf; src.connect(ac.destination);
+      curSrc = src; playInfo = { seg, ctx0: ac.currentTime, base: pa + from };
+      src.onended = res;
+      src.start(0, from / 1000, dur);
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(tickHead);
+    });
+    if (token !== playToken) return;
+  }
+  if (token === playToken) stopPlay();
+}
+function stopPlay(redraw = true) {
+  playToken++;
+  try { curSrc?.stop(); } catch {}
+  curSrc = null; playInfo = null;
+  try { fbAudio?.pause(); } catch {}
+  fbAudio = null; playingId = null;
+  cancelAnimationFrame(raf); $('tlHead').style.display = 'none';
+  if (redraw) refreshSegments();
+}
+
+/* ── 하단 타임라인: 전체 녹음을 순서대로, 선택 구간의 시작·끝 동그라미 ── */
+let tlSel = null;
+function renderTimeline() {
+  const tl = $('timeline'), segs = sortedSegs();
+  const show = $('recZone').classList.contains('open') && segs.length > 0 && !!S.pdf;
+  tl.hidden = !show; tlSel = null;
+  if (!show) return;
+  if (!segs.some(s => s.id === S.selSeg)) S.selSeg = (segs.find(s => s.pid === pidAt()) || segs[0]).id;
+  const total = segs.reduce((a, s) => a + segFull(s), 0) || 1, track = $('tlTrack');
+  track.querySelectorAll('.tl-blk').forEach(n => n.remove());
+  let off = 0;
+  segs.forEach((s, i) => {
+    const f = segFull(s), d = document.createElement('button');
+    d.className = 'tl-blk' + (s.id === S.selSeg ? ' sel' : '');
+    d.style.left = (off / total * 100) + '%'; d.style.width = (f / total * 100) + '%';
+    d.setAttribute('aria-label', `${segName(s, i + 1)} 선택`); d.title = `${segName(s, i + 1)} · ${posOf(s.pid)}쪽`;
+    d.onclick = () => selectSeg(s, false);
+    track.insertBefore(d, $('tlWin'));
+    if (s.id === S.selSeg) tlSel = { seg: s, off, full: f, total, idx: i + 1 };
+    off += f;
+  });
+  $('tlPlay').textContent = playingId === S.selSeg ? '■' : '▶';
+  placeHandles();
+}
+function placeHandles() {
+  if (!tlSel) return;
+  const { seg, off, total, full, idx } = tlSel, [a, b] = segWin(seg);
+  const pct = ms => ((off + ms) / total * 100) + '%';
+  $('tlA').style.left = pct(a); $('tlB').style.left = pct(b);
+  $('tlWin').style.left = pct(a); $('tlWin').style.width = ((b - a) / total * 100) + '%';
+  $('tlA').setAttribute('aria-valuenow', Math.round(a / 1000)); $('tlB').setAttribute('aria-valuenow', Math.round(b / 1000));
+  $('tlTime').innerHTML = `${esc(segName(seg, idx))} · ${mmss(a)} ~ ${mmss(b)}<small>원본 ${mmss(full)} 중 (${posOf(seg.pid)}쪽)</small>`;
+}
+function setTrim(which, ms) {
+  if (!tlSel) return;
+  const { seg, full } = tlSel;
+  let [a, b] = segWin(seg);
+  if (which === 'a') a = Math.min(Math.max(0, ms), b - 300); else b = Math.max(Math.min(full, ms), a + 300);
+  seg.trimA = Math.round(a); seg.trimB = b >= full - 1 ? null : Math.round(b);
+  placeHandles();
+}
+function dragHandle(h, which) {
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId);
+    if (playingId) stopPlay(false);
+    const mv = ev => {
+      if (!tlSel) return;
+      const r = $('tlTrack').getBoundingClientRect();
+      const ms = Math.min(Math.max(ev.clientX - r.left, 0), r.width) / r.width * tlSel.total - tlSel.off;
+      setTrim(which, ms);
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up);
+      touch(); refreshSegments();
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+  });
+  h.addEventListener('keydown', e => {            // 키보드: ← → 로 0.5초씩
+    if (!tlSel || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    const [a, b] = segWin(tlSel.seg);
+    setTrim(which, (which === 'a' ? a : b) + (e.key === 'ArrowRight' ? 500 : -500));
+    touch(); refreshSegments();
+  });
+}
+dragHandle($('tlA'), 'a'); dragHandle($('tlB'), 'b');
+$('tlPlay').onclick = () => {
+  if (!tlSel) return;
+  if (playingId === tlSel.seg.id) stopPlay(); else playSeg(tlSel.seg);
+};
+function tickHead() {                            // 재생 위치 표시
+  if (!playInfo || !tlSel || playInfo.seg.id !== tlSel.seg.id) { $('tlHead').style.display = 'none'; }
+  else {
+    const ms = playInfo.base + (ac.currentTime - playInfo.ctx0) * 1000;
+    $('tlHead').style.display = 'block';
+    $('tlHead').style.left = ((tlSel.off + ms) / tlSel.total * 100) + '%';
+  }
+  if (playInfo) raf = requestAnimationFrame(tickHead);
+}
+
+
+/* =====================================================================
+   11. 필기 — 페이지별 보관, 글자별 색
+       고른 색·굵기는 "다음에 쓰는 글자"에 계속 적용됩니다 (페이지를 넘겨도 유지).
+   ===================================================================== */
+const notesEl = $('notes');
+const COLORS = [
+  ['#111111', '검정'], ['#E2412F', '빨강'], ['#1F5FD0', '파랑'],
+  ['#1E8A4C', '초록'], ['#E08A00', '주황'], ['#7A3FC4', '보라']
+];
+let curColor = '#111111', curBold = false, savedRange = null;
+
+function syncSwatches() {
+  document.querySelectorAll('.sw').forEach(s => s.setAttribute('aria-pressed', s.dataset.color === curColor));
+  $('boldBtn').setAttribute('aria-pressed', curBold);
+  $('boldBtn').style.background = curBold ? 'var(--ink)' : '#fff';
+  $('boldBtn').style.color = curBold ? '#fff' : 'var(--ink)';
+}
+(function buildColorbar() {
+  const bar = $('colorbar'), first = bar.firstChild;
+  COLORS.forEach(([c, name]) => {
+    const b = document.createElement('button');
+    b.className = 'sw'; b.style.background = c; b.dataset.color = c.toLowerCase();
+    b.setAttribute('aria-label', `${name} 글자`);
+    b.addEventListener('mousedown', e => e.preventDefault());    // 선택 영역 유지
+    b.onclick = () => pickColor(c);
+    bar.insertBefore(b, first);
+  });
+  syncSwatches();
+})();
+
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (sel.rangeCount && notesEl.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+});
+function restoreRange() {
+  notesEl.focus({ preventScroll: true });
+  if (savedRange && notesEl.contains(savedRange.startContainer) && notesEl.contains(savedRange.endContainer)) {
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(savedRange);
+  }
+}
+function pickColor(c) {
+  curColor = c.toLowerCase(); syncSwatches();
+  if (notesEl.contentEditable !== 'true') return;
+  restoreRange();
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('foreColor', false, curColor);
+  onNotesInput();
+}
+$('customColor').oninput = e => pickColor(e.target.value);
+$('boldBtn').addEventListener('mousedown', e => e.preventDefault());
+$('boldBtn').onclick = () => {
+  if (notesEl.contentEditable !== 'true') return;
+  restoreRange(); document.execCommand('bold');
+  curBold = document.queryCommandState('bold'); syncSwatches(); onNotesInput();
+};
+
+/* 글자를 치기 직전에, 커서 위치의 색·굵기가 고른 값과 다르면 맞춰 줌 */
+const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16 & 255},${n >> 8 & 255},${n & 255})`; };
+function ensureTyping() {
+  if (notesEl.contentEditable !== 'true') return;
+  const sel = getSelection();
+  if (!sel.rangeCount || !sel.isCollapsed || !notesEl.contains(sel.anchorNode)) return;
+  document.execCommand('styleWithCSS', false, true);
+  let now = '';
+  try { now = document.queryCommandValue('foreColor').replace(/\s/g, ''); } catch {}
+  if (now !== rgbOf(curColor)) document.execCommand('foreColor', false, curColor);
+  if (document.queryCommandState('bold') !== curBold) document.execCommand('bold');
+}
+notesEl.addEventListener('beforeinput', e => {
+  if (['insertText', 'insertParagraph', 'insertFromPaste'].includes(e.inputType)) ensureTyping();
+});
+notesEl.addEventListener('compositionstart', ensureTyping);     // 한글 입력(조합) 시작 시점
+
+function stashNotes() {
+  if (!S.note || !S.pdf) return;
+  const id = pidAt(); if (!id) return;
+  const html = notesEl.textContent.trim() ? notesEl.innerHTML : '';
+  if (html) S.note.notes[id] = html; else delete S.note.notes[id];
+}
+function onNotesInput() { stashNotes(); touch(); }
+notesEl.addEventListener('input', () => {
+  // 녹음 중 이 페이지에서 처음 쓰는 위치를 "당시 필기 위치"로 기록
+  const info = S.recInfo;
+  if (S.session && info && !info.locked && info.pid === pidAt()) {
+    info.noteAt = Math.max(0, caretOffset() - 1); info.locked = true;
+  }
+  onNotesInput();
+});
+
+const textLength = () => notesEl.textContent.length;
+function caretOffset() {
+  const sel = getSelection();
+  if (!sel.rangeCount || !notesEl.contains(sel.anchorNode)) return textLength();
+  const r = sel.getRangeAt(0), pre = document.createRange();
+  pre.selectNodeContents(notesEl); pre.setEnd(r.startContainer, r.startOffset);
+  return pre.toString().length;
+}
+function rangeAt(off) {
+  const w = document.createTreeWalker(notesEl, NodeFilter.SHOW_TEXT);
+  let n, left = off; const r = document.createRange();
+  while ((n = w.nextNode())) { if (left <= n.length) { r.setStart(n, left); r.collapse(true); return r; } left -= n.length; }
+  r.selectNodeContents(notesEl); r.collapse(false); return r;
+}
+function placeCaret(off) {
+  if (notesEl.contentEditable !== 'true') return;
+  autoFoldBlock = true; setTimeout(() => { autoFoldBlock = false; }, 900);   // 구간 이동 중에는 패널을 접지 않음
+  const probe = document.createElement('span');
+  rangeAt(off).insertNode(probe);
+  probe.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  setTimeout(() => {
+    const host = $('notesWrap').getBoundingClientRect();
+    const pr = probe.getBoundingClientRect();
+    probe.remove(); notesEl.normalize();
+    notesEl.focus({ preventScroll: true });
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rangeAt(off));
+    document.querySelector('.jump-mark')?.remove();
+    const mark = document.createElement('div'); mark.className = 'jump-mark';
+    mark.style.top = Math.max(4, pr.top - host.top - 3) + 'px';
+    $('notesWrap').appendChild(mark);
+    setTimeout(() => mark.remove(), 1900);
+  }, 260);
+}
+
+/* =====================================================================
+   12. 자동 보관 · 제목 · 홈으로
+   ===================================================================== */
+let persistTimer;
+function touch() {
+  if (!S.note) return;
+  S.note.updatedAt = Date.now();
+  clearTimeout(persistTimer); persistTimer = setTimeout(persistNow, 500);
+}
+async function persistNow() { clearTimeout(persistTimer); if (S.note) await idb.put('notes', S.note); }
+
+$('titleInput').oninput = e => { S.note.title = e.target.value.trim(); touch(); };
+$('backBtn').onclick = async () => {
+  if (S.session) await stopSession();
+  setCapOn(false); stopPlay(false); stashNotes(); await persistNow();
+  S.note = null; S.pdf = null; S.selSeg = null;
+  $('liveCap').hidden = true;
+  $('editor').hidden = true; $('home').hidden = false;
+  renderHome();
+};
+
+/* =====================================================================
+   13. 저장 — 내 컴퓨터 폴더 / Google Drive
+   ===================================================================== */
+function renderSaveZone() {
+  const n = S.note; if (!n) return;
+  const drive = n.location.type === 'drive';
+  $('saveWhere').innerHTML = `저장 위치 <b></b>`;
+  $('saveWhere').querySelector('b').textContent = `${drive ? 'Google Drive' : '내 컴퓨터'} › ${n.location.name}`;
+  $('saveBtn').textContent = drive ? 'Google Drive에 저장' : '내 컴퓨터에 저장';
+  const off = drive && !loggedIn();
+  $('saveBtn').disabled = off; $('saveMini').disabled = off;
+  if (off) $('saveLog').textContent = 'Google로 로그인하면 저장할 수 있습니다';
+}
+$('saveMini').onclick = () => $('saveBtn').click();
+$('saveBtn').onclick = async () => {
+  const n = S.note; if (!n) return;
+  $('saveBtn').disabled = true; $('saveMini').disabled = true; $('saveMini').textContent = '저장 중…';
+  try {
+    stashNotes(); await persistNow();
+    $('saveLog').textContent = '저장 중…';
+    if (n.location.type === 'drive') await saveToDrive(n); else await saveToLocal(n);
+    n.savedAt = Date.now(); await persistNow();
+    const loc = await idb.get('locations', n.location.id);
+    if (loc) { loc.usedAt = Date.now(); if (n.location.folderId) loc.folderId = n.location.folderId; await idb.put('locations', loc); }
+    $('saveLog').textContent = `저장됨 ${clock(Date.now())}${S.session ? ' · 진행 중인 녹음은 다음 저장에 포함됩니다' : ''}`;
+    toast('저장했습니다');
+  } catch (e) {
+    $('saveLog').textContent = e.message; toast(e.message);
+  } finally { $('saveMini').textContent = '저장'; renderSaveZone(); }
+};
+
+function buildIndex(n) {
+  const pages = n.pages || [], posIn = pid => posOf(pid, n) || null;
+  const segs = n.segments.slice().sort((a, b) => a.startedAt - b.startedAt);
+  return {
+    app: 'StudyPDF', version: 2, title: n.title || '제목 없는 노트',
+    createdAt: new Date(n.createdAt).toISOString(), savedAt: new Date().toISOString(),
+    pdf: 'lecture.pdf', pdfPages: S.pdfPages || null, totalPages: pages.length || null,
+    pageMap: pages.map((p, i) => ({ page: i + 1, id: p.id, blank: !!p.blank, pdfPage: p.blank ? null : p.src })),
+    settings: { ...settings },
+    notes: n.notes,                                   // 키 = pageMap 의 id
+    captions: n.captions.slice().sort((a, b) => a.at - b.at).map(c => ({
+      page: posIn(c.pid), pageId: c.pid, at: new Date(c.at).toISOString(), lang: c.lang, text: c.text,
+      segmentId: c.segId || null, segmentOffsetMs: c.segId ? Math.round(c.offsetMs) : null
+    })),
+    segments: segs.map(s => {
+      const [a, b] = segWin(s);
+      return {
+        id: s.id, page: posIn(s.pid), pageId: s.pid, label: s.label || '',
+        startedAt: new Date(s.startedAt).toISOString(), noteAt: s.noteAt,
+        durationMs: segFull(s), trimStartMs: a, trimEndMs: b,
+        parts: s.parts.map(p => ({ file: 'audio/' + p.file, durationMs: p.durationMs, startedAt: new Date(p.startedAt).toISOString() }))
+      };
+    })
+  };
+}
+function buildNotesHtml(n) {
+  const pages = n.pages || [];
+  const body = pages.map((p, i) => {
+    const html = n.notes[p.id];
+    const cs = n.captions.filter(c => c.pid === p.id).sort((a, b) => a.at - b.at);
+    if (!html && !cs.length) return '';
+    return `<h2>${i + 1}쪽${p.blank ? ' (빈 페이지)' : ''}</h2>` +
+      (html ? `<div>${html}</div>` : '') +
+      (cs.length ? `<h3>자막</h3><ul>${cs.map(c => `<li>${esc(c.text)}</li>`).join('')}</ul>` : '');
+  }).filter(Boolean).join('\n');
+  return `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>${esc(n.title || '노트')}</title>
+<body style="font-family:Pretendard,sans-serif;max-width:760px;margin:40px auto;line-height:1.7">
+<h1>${esc(n.title || '제목 없는 노트')}</h1>
+${body}
+</body></html>`;
+}
+
+/* 13-1. 내 컴퓨터 */
+async function writeFile(dir, name, data) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(data); await w.close();
+}
+async function saveToLocal(n) {
+  const h = n.location.handle;
+  if (!h) return downloadZip(n);
+  if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted' &&
+      (await h.requestPermission({ mode: 'readwrite' })) !== 'granted')
+    throw new Error('폴더에 쓰기 권한이 필요합니다. 다시 저장을 눌러 허용해 주세요.');
+  const dir = await h.getDirectoryHandle(safeName(n.title), { create: true });
+  const pdf = await idb.get('blobs', 'pdf:' + n.id);
+  if (pdf) await writeFile(dir, 'lecture.pdf', pdf);
+  const audio = await dir.getDirectoryHandle('audio', { create: true });
+  const parts = n.segments.flatMap(s => s.parts);
+  for (let i = 0; i < parts.length; i++) {
+    $('saveLog').textContent = `녹음 저장 중 ${i + 1}/${parts.length}`;
+    const b = await idb.get('blobs', parts[i].id);
+    if (b) await writeFile(audio, parts[i].file, b);
+  }
+  await writeFile(dir, 'index.json', JSON.stringify(buildIndex(n), null, 2));
+  await writeFile(dir, 'notes.html', buildNotesHtml(n));
+}
+async function downloadZip(n) {
+  if (!window.JSZip) await new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    s.onload = res; s.onerror = () => rej(new Error('압축 도구를 불러오지 못했습니다'));
+    document.head.appendChild(s);
+  });
+  const zip = new JSZip(), root = zip.folder(safeName(n.title));
+  const pdf = await idb.get('blobs', 'pdf:' + n.id); if (pdf) root.file('lecture.pdf', pdf);
+  for (const p of n.segments.flatMap(s => s.parts)) {
+    const b = await idb.get('blobs', p.id); if (b) root.file('audio/' + p.file, b);
+  }
+  root.file('index.json', JSON.stringify(buildIndex(n), null, 2));
+  root.file('notes.html', buildNotesHtml(n));
+  const out = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(out);
+  a.download = safeName(n.title) + '.zip'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* 13-2. Google Drive */
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+async function gjson(url, opt = {}) {
+  const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: `Bearer ${auth.token}` } });
+  if (r.status === 401) { await expireAuth(); throw new Error('로그인이 만료되었습니다. 다시 로그인한 뒤 저장해 주세요.'); }
+  if (!r.ok) { const e = new Error(`Google Drive 오류 (${r.status})`); e.status = r.status; throw e; }
+  return r.json();
+}
+async function dCreate(name, parent, blob, mime) {
+  const meta = { name, parents: [parent] };
+  if (!blob) {
+    meta.mimeType = 'application/vnd.google-apps.folder';
+    return (await gjson(`${DRIVE}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta) })).id;
+  }
+  meta.mimeType = mime;
+  const f = new FormData();
+  f.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+  f.append('file', blob);
+  return (await gjson(`${UPLOAD}?uploadType=multipart&fields=id`, { method: 'POST', body: f })).id;
+}
+async function dUpsert(id, name, parent, blob, mime) {
+  if (id) {
+    try {
+      await gjson(`${UPLOAD}/${id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': mime }, body: blob });
+      return id;
+    } catch (e) { if (e.status !== 404) throw e; }
+  }
+  return dCreate(name, parent, blob, mime);
+}
+async function dFolder(name, parent) {
+  const q = `name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parent}' in parents`;
+  const r = await gjson(`${DRIVE}?q=${encodeURIComponent(q)}&fields=files(id)&spaces=drive`);
+  return r.files[0]?.id || dCreate(name, parent);
+}
+async function saveToDrive(n) {
+  if (!loggedIn()) throw new Error('Google로 로그인한 뒤 저장해 주세요.');
+  n.location.folderId ||= await dFolder(n.location.name, 'root');
+  const title = safeName(n.title);
+
+  if (n.drive.folderId) {                       // 사용자가 드라이브에서 지웠는지 확인
+    try {
+      const f = await gjson(`${DRIVE}/${n.drive.folderId}?fields=id,trashed,name`);
+      if (f.trashed) n.drive = {};
+      else if (f.name !== title) await gjson(`${DRIVE}/${n.drive.folderId}`,
+        { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: title }) });
+    } catch (e) { if (e.status === 404) n.drive = {}; else throw e; }
+  }
+  if (!n.drive.folderId) {
+    n.drive = { folderId: await dCreate(title, n.location.folderId) };
+    n.segments.forEach(s => s.parts.forEach(p => { p.driveId = null; }));
+  }
+  const folder = n.drive.folderId;
+
+  if (!n.drive.pdfId) {
+    const pdf = await idb.get('blobs', 'pdf:' + n.id);
+    if (pdf) { $('saveLog').textContent = 'PDF 올리는 중…'; n.drive.pdfId = await dCreate('lecture.pdf', folder, pdf, 'application/pdf'); }
+  }
+  const todo = n.segments.flatMap(s => s.parts).filter(p => !p.driveId);
+  if (todo.length) {
+    n.drive.audioId ||= await dCreate('audio', folder);
+    for (let i = 0; i < todo.length; i++) {
+      $('saveLog').textContent = `녹음 올리는 중 ${i + 1}/${todo.length}`;
+      const b = await idb.get('blobs', todo[i].id);
+      if (b) todo[i].driveId = await dCreate(todo[i].file, n.drive.audioId, b, b.type || 'audio/webm');
+      await persistNow();
+    }
+  }
+  $('saveLog').textContent = '필기 올리는 중…';
+  n.drive.indexId = await dUpsert(n.drive.indexId, 'index.json', folder,
+    new Blob([JSON.stringify(buildIndex(n), null, 2)], { type: 'application/json' }), 'application/json');
+  n.drive.notesId = await dUpsert(n.drive.notesId, 'notes.html', folder,
+    new Blob([buildNotesHtml(n)], { type: 'text/html' }), 'text/html');
+}
+
+/* =====================================================================
+   14. 시작
+   ===================================================================== */
+(async function init() {
+  sortMode = (await idb.get('kv', 'sort')) || 'created';
+  await loadSettings();
+  await loadAuth();
+  Object.assign(layout, (await idb.get('kv', 'layout')) || {});
+  applyLayout();
+  const cp = (await idb.get('kv', 'cap')) || {};
+  cap.save = cp.save ?? true; cap.lang = cp.lang || 'ko-KR';
+  syncCapUI();
+  S.view = (await idb.get('kv', 'view')) || 'page';
+  initSplitters();
+  await renderHome();
+})();
+</script>
+</body>
+</html>
