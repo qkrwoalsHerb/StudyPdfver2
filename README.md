@@ -34,19 +34,6 @@ StudyPDF는 **PDF 페이지를 녹음의 색인**으로 쓴다. 3쪽을 보는 �
 └── notes.html   ← 페이지별 필기 모음
 ```
 
-## 배포
-1. 저장소 `studypdf` 생성 (Public) → `index.html`, `config.js`, `README.md` 업로드
-2. Settings › Pages › Branch `main` / `/ (root)` → Save
-
-## Google 로그인 설정 (제작자 1회)
-사용자는 "Google로 로그인" 버튼만 누른다. 제작자가 한 번만 설정한다.
-1. console.cloud.google.com → 새 프로젝트
-2. API 및 서비스 › 라이브러리 → **Google Drive API** 사용
-3. OAuth 동의 화면 → 외부 → 앱 이름 StudyPDF, 범위 `drive.file`
-4. 사용자 인증 정보 › OAuth 클라이언트 ID → 웹 애플리케이션
-   - 승인된 JavaScript 원본: `https://qkrwoalsHerb.github.io`
-5. 발급된 ID를 `config.js`의 `window.STUDYPDF_CLIENT_ID = ''` 따옴표 안에 붙여넣고 `index.html`과 같은 곳에 올리기 (한 번만 하면 이후 index.html을 새로 올려도 유지됨)
-6. 동의 화면이 "테스트" 상태면 등록한 테스트 사용자만 로그인 가능 → 누구나 쓰게 하려면 "앱 게시"
 
 ## 동작 환경
 Chrome·Edge 권장 (폴더 선택 지원). Firefox·Safari는 내 컴퓨터 저장 시 zip으로 내려받음.
