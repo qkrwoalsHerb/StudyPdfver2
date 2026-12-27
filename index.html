@@ -236,10 +236,16 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
    편집 화면 (2차 개편)
    ===================================================================== */
 #editor.screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-.editor-bar{position:relative;top:0;min-height:84px;padding:8px 20px;flex:none}
-.editor-bar.folded{display:none}
-.fold{flex:none;display:flex;align-items:center;justify-content:center;width:100%;height:22px;border:0;
-  border-bottom:2px solid var(--line);background:var(--peach);color:var(--gray);font-size:15px;line-height:1;padding:0}
+/* 위쪽 바: 접으면 얇은 한 줄(화살표)만 남고, 펼치면 그 바가 아래로 늘어남 */
+.edtop{flex:none;position:relative;z-index:30;background:var(--peach);border-bottom:2px solid var(--line)}
+.edtop-clip{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s ease}
+.edtop.folded .edtop-clip{grid-template-rows:0fr}
+.edtop-inner{min-height:0;overflow:hidden}
+.edtop .editor-bar{position:relative;top:auto;border-bottom:0;min-height:84px;padding:8px 20px;
+  opacity:1;visibility:visible;transition:opacity .2s .04s ease,visibility 0s}
+.edtop.folded .editor-bar{opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s linear .24s}
+.fold{display:flex;align-items:center;justify-content:center;width:100%;height:22px;border:0;
+  background:transparent;color:var(--gray);font-size:15px;line-height:1;padding:0}
 .fold:hover{background:var(--peach-hover)}
 
 .workspace{flex:1;display:flex;min-height:0;min-width:0}
@@ -265,6 +271,7 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 .sa-btn{border:0;background:none;width:26px;color:var(--gray);font-size:13px;padding:0}
 .sa-btn:hover{color:var(--live)}
 .sa-empty{padding:12px;font-size:13px;color:var(--gray)}
+.sa-grp{padding:6px 12px;font-size:12px;font-weight:800;color:var(--slate-dark);background:#E2E2E2;border-top:1px solid #CFCFCF}
 
 /* 가운데: PDF */
 .pdf-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
@@ -280,9 +287,6 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 .pg{position:relative;flex:none;background:#fff;border:1px solid #D7D7D7;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .pg canvas{display:block}
 .pg .pgno{position:absolute;left:8px;top:6px;font-size:12px;font-weight:700;color:var(--gray);background:rgba(255,255,255,.85);padding:1px 7px;border-radius:999px}
-.pg-ins{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);z-index:2;border:1px dashed var(--gray);background:#fff;
-  border-radius:999px;padding:2px 12px;font-size:12px;font-weight:700;color:var(--gray);opacity:0;transition:opacity .15s}
-.pg:hover .pg-ins,.pg-ins:focus-visible{opacity:1}
 .live-cap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(92%,860px);z-index:8;pointer-events:none;
   background:rgba(17,17,17,.84);color:#fff;padding:8px 18px;border-radius:12px;font-size:19px;font-weight:600;line-height:1.4;text-align:center}
 .live-cap i{font-style:normal;opacity:.6}
@@ -303,18 +307,14 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 .tbtn:hover:not(:disabled){border-color:var(--ink)}
 .tbtn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tbtn:disabled{opacity:.4;cursor:not-allowed}
-.blankwrap{position:relative}
 .menu.up{top:auto;bottom:calc(100% + 6px);right:0;min-width:230px}
 .strip{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;max-width:100%;overflow:hidden}
 .chip{flex:none;min-width:30px;height:30px;border:1px solid #C9C9C9;background:#fff;font-size:12px;font-weight:600;padding:0 4px;font-variant-numeric:tabular-nums;border-radius:6px}
 .chip[data-has="1"]{background:var(--peach);border-color:var(--peach-hover)}
-.chip[data-blank="1"]{border-style:dashed}
 .chip.cur{display:inline-grid;place-items:center;border:2px solid var(--ink);font-weight:800;cursor:text;background:#fff}
 .chip.cur[data-has="1"]{background:var(--peach)}
 .chip.cur .jump-in{width:60px;font-size:13px;padding:0 2px}
 .chip.nav{background:#F3F3F3}
-.ins{flex:none;width:14px;height:30px;border:0;background:none;color:#8A8A8A;font-size:14px;padding:0;opacity:.45;line-height:1}
-.ins:hover,.ins:focus-visible{opacity:1;background:var(--peach-soft);color:var(--ink)}
 
 /* 오른쪽: 필기 · 자막 · 녹음 */
 .rail{width:var(--railw,380px);flex:none;background:var(--rail);border-left:2px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -333,8 +333,9 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 .caplist .cx{border:0;background:none;color:var(--gray);padding:0 4px}
 .cap-none{color:var(--gray);font-size:13px}
 
-.rec-zone{flex:none;border-top:2px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--rail);overflow:hidden}
+.rec-zone{flex:none;height:48px;border-top:2px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--rail);overflow:hidden;transition:height .24s ease}
 .rec-zone.open{height:var(--rech,320px)}
+.resizing *{transition:none!important}
 .rec-bar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:46px}
 .rec-bar .gear{padding:2px}
 .rec-bar .gear svg{width:28px;height:28px}
@@ -343,8 +344,8 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 .rec-bar .recbtn{padding:7px 12px;font-size:14px}
 .foldbtn{border:0;background:none;font-size:18px;width:30px;height:30px;color:var(--gray);border-radius:8px;padding:0;flex:none}
 .foldbtn:hover{background:var(--peach-hover)}
-.rec-body{flex:1;min-height:0;overflow:auto;padding:2px 16px 14px;display:none;flex-direction:column;gap:10px}
-.rec-zone.open .rec-body{display:flex}
+.rec-body{flex:1;min-height:0;overflow:auto;padding:2px 16px 14px;display:flex;flex-direction:column;gap:10px;visibility:hidden;transition:visibility 0s linear .24s}
+.rec-zone.open .rec-body{visibility:visible;transition:visibility 0s}
 .rec-body .sub-h{margin:6px 0 -4px;font-size:15px}
 .rec-body .sub-h small{color:var(--gray);margin-left:4px}
 .rec-body .seglist{flex:none;overflow:visible}
@@ -390,6 +391,144 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
   .pill{font-size:22px;padding:15px 30px}
   .choices{grid-template-columns:1fr}
 }
+
+/* =====================================================================
+   홈 화면 (2차 개편): 왼쪽 폴더 트리 + 노트 카드 + 휴지통
+   ===================================================================== */
+#home.screen{min-height:100vh}
+.home-body{flex:1;display:flex;min-height:0;align-items:stretch}
+.home-body .home-main{flex:1;min-width:0}
+.gear{position:relative}
+.badge{position:absolute;top:0;right:-2px;min-width:20px;height:20px;border-radius:999px;background:var(--live);color:#fff;
+  font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+
+/* 폴더 트리 */
+.tree{width:270px;flex:none;background:var(--rail);border-right:2px solid var(--line);display:flex;flex-direction:column}
+.tree-src{padding:12px 16px 14px;display:flex;flex-direction:column;gap:9px;border-bottom:2px solid var(--line)}
+.srcrow{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:17px;color:var(--gray);cursor:pointer}
+.sw-t{position:relative;flex:none;width:52px;height:28px;border:0;border-radius:999px;background:#C9C9C9;padding:0}
+.sw-t::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--live);transition:transform .15s,background .15s}
+.sw-t[aria-checked="true"]::after{transform:translateX(24px);background:#7DBB3E}
+.tree-list,.tn-kids{list-style:none;margin:0;padding:0}
+.tree-list{flex:1;overflow:auto}
+.tn-row{display:flex;align-items:center;min-height:46px;padding-left:calc(8px + var(--d,0) * 18px);background:#EDEDED;border-bottom:1px solid #C9C9C9}
+.tn-row.on{background:var(--peach)}
+.tn-row.cur{box-shadow:inset 5px 0 0 var(--ink)}
+.tn-arrow{flex:none;border:0;background:none;width:26px;height:28px;color:var(--gray);padding:0;font-size:13px}
+.tn-arrow:disabled{visibility:hidden}
+.tn-name{flex:1;min-width:0;border:0;background:none;text-align:left;padding:10px 6px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tn-name .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-name svg{flex:none}
+.tn-cnt{flex:none;font-size:12px;color:var(--gray);font-variant-numeric:tabular-nums;padding:0 6px}
+.tn-act{display:none;flex:none;padding-right:4px}
+.tn-row:hover .tn-act,.tn-row:focus-within .tn-act{display:flex}
+.tn-row:hover .tn-cnt,.tn-row:focus-within .tn-cnt{display:none}
+.tn-act button{border:0;background:none;width:27px;height:30px;color:var(--gray);padding:0;font-size:15px;border-radius:6px}
+.tn-act button:hover{background:rgba(0,0,0,.08);color:var(--ink)}
+.tree-add{border:0;border-top:2px solid var(--line);background:#E4E4E4;padding:13px 16px;text-align:left;font-weight:800;font-size:15px;color:var(--gray)}
+.tree-add:hover{background:var(--peach-soft);color:var(--ink)}
+.tree-note{padding:14px 16px;font-size:13px;color:var(--gray);line-height:1.5}
+
+/* 카드 · 빈 상태 · 새 노트 버튼 */
+.card-del,.card-mv{position:absolute;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.88);
+  font-size:17px;font-weight:700;opacity:0;transition:opacity .15s;padding:0}
+.card-del{right:10px}
+.card-mv{right:52px}
+.card:hover .card-del,.card:hover .card-mv,.card-del:focus-visible,.card-mv:focus-visible{opacity:1}
+.empty-folder{max-width:520px;margin:10vh auto 0;text-align:center;color:var(--gray);font-size:18px;line-height:1.6}
+.empty-folder b{display:block;color:var(--ink);font-size:24px;font-weight:800;margin-bottom:6px}
+.fab-wrap{position:fixed;right:28px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:25;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.fab-wrap .fab{position:static}
+.fab-where{max-width:min(420px,calc(100vw - 56px));background:#fff;border:2px solid var(--ink);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+
+/* 휴지통 */
+.trash-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.tr-item{border:1px solid #DADADA;border-radius:14px;padding:12px;display:grid;grid-template-columns:54px 1fr;gap:4px 12px;align-items:center}
+.tr-th{grid-row:span 2;width:54px;height:54px;border-radius:8px;background:var(--slate) center/contain no-repeat}
+.tr-item b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.tr-item small{display:block;font-size:12.5px;color:var(--gray);line-height:1.45}
+.tr-btns{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}
+.tr-btns .tbtn.danger:hover{border-color:var(--live);color:var(--live)}
+.tr-empty{font-size:15px;color:var(--gray);text-align:center;padding:26px 8px}
+
+@media (hover:none){
+  .tn-act{display:flex}
+  .tn-row:hover .tn-cnt{display:block}
+  .card-del,.card-mv{opacity:1}
+}
+@media (max-width:900px){
+  .home-body{flex-direction:column}
+  .tree{width:auto;border-right:0;border-bottom:2px solid var(--line);max-height:340px}
+  .tree-list{min-height:150px}
+  .sortbtn{white-space:nowrap;font-size:14px}
+  .home-main{padding:28px 16px 150px}
+  .fab-wrap{right:16px}
+}
+
+/* =====================================================================
+   4차 개편: PDF 텍스트 상자 · 확대되는 타임라인 · AI 자막
+   ===================================================================== */
+/* 텍스트 상자: 위치·크기·글자 크기를 모두 "쪽 너비 대비 비율"로 저장해 화면 크기가 바뀌어도 그대로 */
+.page-host{position:relative;flex:none;line-height:0}
+.pg{box-sizing:content-box}
+.tb-layer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;line-height:1.4;z-index:1}
+.tooling .tb-layer{pointer-events:auto;cursor:crosshair;touch-action:none;background:rgba(253,203,190,.14)}
+.tb{position:absolute;pointer-events:auto;touch-action:none;cursor:move;box-sizing:border-box;
+  font-size:calc(var(--pw,800px) * var(--fs,.022));line-height:1.4;padding:.22em .36em;border-radius:3px;
+  outline:1px dashed transparent;outline-offset:0}
+.tb:hover{outline-color:#8A8A8A}
+.tb.sel{outline:2px solid var(--focus);z-index:3}
+.tb.white{background:#fff;box-shadow:0 0 0 1px #D0D0D0}
+.tb.yellow{background:#FFF3A6}
+.tb-tx{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;min-height:1.4em;outline:none;user-select:none;-webkit-user-select:none}
+.tb.editing{cursor:text;touch-action:auto}
+.tb.editing .tb-tx{user-select:text;-webkit-user-select:text}
+.tb.editing .tb-tx:empty::before{content:"내용 입력";color:#9A9A9A}
+.tb-hd{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;background:#fff;border:2px solid var(--focus);border-radius:3px;touch-action:none}
+.tb-hd::after{content:"";position:absolute;inset:-8px}
+.tb-ghost{position:absolute;border:2px dashed var(--focus);background:rgba(47,111,208,.08)}
+.tb-bar{position:absolute;z-index:9;display:flex;align-items:center;gap:5px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:5px 8px;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);white-space:nowrap}
+.tb-bar .c{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #BDBDBD;padding:0}
+.tb-bar .c[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.tb-bar .b{border:1px solid #BDBDBD;background:#fff;border-radius:7px;min-width:30px;height:28px;padding:0 7px;font-weight:800;font-size:13px}
+.tb-bar .b:hover{border-color:var(--ink)}
+.tb-bar .b[aria-pressed="true"]{background:var(--ink);color:#fff}
+.tb-bar i{width:1px;height:20px;background:#DADADA}
+
+/* 타임라인: 위 = 전체 녹음(축소판), 아래 = 확대해서 조절하는 줄 */
+.tl-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tl-over{position:relative;height:12px;background:var(--peach-soft);border-radius:4px;overflow:hidden;cursor:pointer;touch-action:none}
+.tl-over .o{position:absolute;top:0;bottom:0;background:#EBC3B7;border-right:1px solid #fff}
+.tl-over .o.sel{background:#F2A28C}
+.tl-over .v{position:absolute;top:0;bottom:0;border:2px solid var(--ink);border-radius:4px;background:rgba(255,255,255,.25)}
+.tl-track{flex:none;height:54px;margin:0 13px}
+.tl-clip{position:absolute;left:0;right:0;top:8px;height:22px;overflow:hidden;background:var(--peach-soft);border:1px solid #E5C9C0;border-radius:4px}
+.tl-clip .tl-blk{top:0;height:100%;border-right:2px solid #fff}
+.tl-clip .tl-win{top:auto;bottom:0;height:5px}
+.tl-track .tl-h{top:6px}
+.tl-track .tl-head{top:2px;height:34px}
+.tl-h.shared{background:var(--peach)}
+.tl-ticks{position:absolute;left:0;right:0;top:36px;height:16px;font-size:11px;color:var(--gray);font-variant-numeric:tabular-nums;pointer-events:none}
+.tl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.tl-ticks span::before{content:"";position:absolute;left:50%;top:-5px;width:1px;height:5px;background:#B5B5B5}
+.tl-zoom{display:flex;gap:4px;flex:none}
+.tl-zoom .tbtn{padding:5px 10px}
+.tl-time{min-width:176px}
+
+/* AI 자막 */
+.ai-prog{height:8px;border-radius:999px;background:var(--peach-soft);overflow:hidden}
+.ai-prog i{display:block;height:100%;width:0;background:var(--live);transition:width .2s}
+.ai-stat{font-size:13px;font-weight:700;flex:1;min-width:0}
+.toast button{border:0;background:none;color:var(--peach);font-weight:800;margin-left:12px;padding:0;text-decoration:underline}
+@media (max-width:900px){
+  .tl-mid{order:3;flex-basis:100%}
+  .tb-bar{flex-wrap:wrap;white-space:normal;max-width:calc(100% - 12px)}
+}
+.toast{pointer-events:none}
+.toast button{pointer-events:auto}
+body:has(#timeline:not([hidden])) .toast{bottom:112px}      /* 녹음 바를 가리지 않게 */
 </style>
 </head>
 <body>
@@ -403,7 +542,7 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
 </svg>
 
 <!-- =====================================================================
-     화면 1. 홈
+     화면 1. 홈 — 왼쪽 폴더 트리 + 노트 카드
      ===================================================================== -->
 <section id="home" class="screen">
   <header class="topbar">
@@ -429,28 +568,45 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
         <button role="menuitemradio" data-sort="title">이름순 (가나다·ABC)</button>
       </div>
     </div>
-    <button class="gear" data-open-settings aria-label="설정"><svg><use href="#i-gear"/></svg></button>
+    <button class="gear" id="trashBtn" aria-label="휴지통" title="휴지통"><svg><use href="#i-gear"/></svg><span class="badge" id="trashBadge" hidden>0</span></button>
   </header>
 
-  <main class="home-main">
-    <!-- 노트가 하나도 없을 때 -->
-    <div class="empty-home" id="emptyHome" hidden>
-      <h1>강의 PDF 위에 필기하고,<br>페이지마다 설명을 녹음하세요</h1>
-      <p>슬라이드를 넘기면 녹음도 그 페이지에 맞춰 나뉩니다. 복습할 때 녹음을 누르면 그때 쓰던 필기로 바로 돌아갑니다.</p>
-      <button class="pill" data-new-note>+ 새 노트 만들기</button>
-    </div>
-    <!-- 노트가 있을 때: 시안 1 -->
-    <div class="grid" id="grid"></div>
-  </main>
+  <div class="home-body">
+    <aside class="tree" id="tree" aria-label="폴더">
+      <div class="tree-src">
+        <div class="srcrow"><span id="lblDrive">G drive</span><button class="sw-t" id="srcDrive" role="switch" aria-checked="true" aria-labelledby="lblDrive"></button></div>
+        <div class="srcrow"><span id="lblLocal">내 컴퓨터</span><button class="sw-t" id="srcLocal" role="switch" aria-checked="true" aria-labelledby="lblLocal"></button></div>
+      </div>
+      <ul class="tree-list" id="treeList"></ul>
+      <button class="tree-add" id="addRoot">＋ 저장 위치 추가</button>
+    </aside>
 
-  <button class="pill fab" id="fab" data-new-note hidden>+ 새 노트 만들기</button>
+    <main class="home-main">
+      <!-- 노트가 하나도 없을 때 -->
+      <div class="empty-home" id="emptyHome" hidden>
+        <h1>강의 PDF 위에 필기하고,<br>페이지마다 설명을 녹음하세요</h1>
+        <p>슬라이드를 넘기면 녹음도 그 페이지에 맞춰 나뉩니다. 복습할 때 녹음을 누르면 그때 쓰던 필기로 바로 돌아갑니다.</p>
+        <button class="pill" data-new-note>+ 새 노트 만들기</button>
+      </div>
+      <!-- 고른 폴더에 노트가 없을 때 -->
+      <div class="empty-folder" id="emptyFolder" hidden></div>
+      <div class="grid" id="grid"></div>
+    </main>
+  </div>
+
+  <div class="fab-wrap" id="fabWrap" hidden>
+    <span class="fab-where" id="fabWhere" hidden></span>
+    <button class="pill fab" id="fab" data-new-note>+ 새 노트 만들기</button>
+  </div>
 </section>
+
 <!-- =====================================================================
      화면 2. 노트 편집 (시안: 접히는 상·하단, 구간 목록, 하단 타임라인)
      ===================================================================== -->
 <section id="editor" class="screen" hidden>
-  <button class="fold" id="topFold" aria-label="제목·PDF 메뉴 접기/펼치기" aria-expanded="true">⌃</button>
-  <header class="topbar editor-bar" id="edTop">
+  <div class="edtop" id="edTop">
+    <div class="edtop-clip"><div class="edtop-inner">
+  <header class="topbar editor-bar" id="edBar">
     <button class="back" id="backBtn" aria-label="홈으로">‹</button>
     <input class="title-input" id="titleInput" placeholder="노트 제목을 입력하세요" autocomplete="off">
     <input type="file" id="pdfFile" accept="application/pdf" hidden>
@@ -461,6 +617,9 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
         <text x="26" y="66" font-family="Pretendard,sans-serif" font-size="22" font-weight="800" fill="#111">+PDF</text></svg>
     </button>
   </header>
+    </div></div>
+    <button class="fold" id="topFold" aria-label="제목·PDF 메뉴 접기/펼치기" aria-expanded="true">⌃</button>
+  </div>
 
   <div class="workspace" id="workspace">
     <!-- 왼쪽: 녹음 구간 (녹음 패널을 펼쳤을 때) -->
@@ -478,8 +637,9 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
         <button class="pill" id="pdfBtn2">PDF 불러오기</button>
       </div>
       <div class="pdf-stage" id="pdfStage" hidden>
-        <div class="pdf-view" id="pdfView"><canvas id="pdfCanvas"></canvas></div>
+        <div class="pdf-view" id="pdfView"><div class="page-host" id="pageHost"><canvas id="pdfCanvas"></canvas><div class="tb-layer" id="tbLayer"></div></div></div>
         <div class="scroll-view" id="scrollView" hidden></div>
+        <div class="tb-bar" id="tbBar" role="toolbar" aria-label="텍스트 상자 꾸미기" hidden></div>
         <div class="live-cap" id="liveCap" hidden></div>
       </div>
       <nav class="navbar" id="navbar" hidden>
@@ -491,17 +651,9 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
             <button id="viewPage" aria-pressed="true">쪽 넘기기</button>
             <button id="viewScroll" aria-pressed="false">스크롤</button>
           </span>
-          <span class="blankwrap">
-            <button class="tbtn" id="blankBtn" aria-haspopup="menu">＋ 빈 페이지</button>
-            <div class="menu up" id="blankMenu" role="menu" hidden>
-              <button role="menuitem" data-blank="before">현재 쪽 앞에 추가</button>
-              <button role="menuitem" data-blank="after">현재 쪽 뒤에 추가</button>
-              <button role="menuitem" data-blank="at">쪽 번호를 입력해 그 뒤에 추가</button>
-              <button role="menuitem" data-blank="del" id="blankDel" hidden>이 빈 페이지 삭제</button>
-            </div>
-          </span>
+          <button class="tbtn" id="tbBtn" aria-pressed="false">＋ 텍스트 상자</button>
         </div>
-        <div class="strip" id="strip" aria-label="페이지 목록 (색칠된 페이지에 녹음이 있고, 점선은 빈 페이지입니다)"></div>
+        <div class="strip" id="strip" aria-label="페이지 목록 (색칠된 페이지에 녹음이 있습니다)"></div>
       </nav>
     </section>
     <div class="split" id="splitR" title="끌어서 PDF·필기 영역 크기 조절"></div>
@@ -540,6 +692,14 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
           <div class="rec-sub" id="recSub"></div>
 
           <div class="cc-box">
+            <div class="cc-row"><b>AI 자막</b><button class="tbtn" id="aiAuto" aria-pressed="true">녹음 끝나면 자동: 켜짐</button></div>
+            <div class="cc-row"><b>정확도</b><button class="tbtn" data-aimodel="base">빠름</button><button class="tbtn" data-aimodel="small">정확</button></div>
+            <div class="cc-row"><b>강의 언어</b><button class="tbtn" data-ailang="ko">한국어</button><button class="tbtn" data-ailang="en">English</button></div>
+            <div class="cc-row"><button class="tbtn" id="aiGo">녹음을 자막으로 만들기</button><span class="ai-stat" id="aiStat" role="status"></span></div>
+            <div class="ai-prog" id="aiProg" hidden><i id="aiBar"></i></div>
+            <p class="cc-hint">녹음 전체를 AI가 글로 바꿔, 말하던 때 보고 있던 쪽에 넣습니다. 이 컴퓨터 안에서만 처리되어 녹음이 밖으로 나가지 않습니다.</p>
+          </div>
+          <div class="cc-box">
             <div class="cc-row"><b>실시간 자막</b>
               <button class="tbtn" id="capOn" aria-pressed="false">음성 인식 꺼짐</button>
               <button class="tbtn" id="capSave" aria-pressed="true">슬라이드에 자막 저장</button>
@@ -568,14 +728,19 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
   <!-- 아래: 전체 녹음 타임라인 (녹음 패널을 펼쳤을 때) -->
   <footer class="timeline" id="timeline" hidden>
     <button class="tl-play" id="tlPlay" aria-label="선택한 구간 재생">▶</button>
-    <div class="tl-track" id="tlTrack">
-      <div class="tl-rail"></div>
-      <div class="tl-win" id="tlWin"></div>
-      <div class="tl-head" id="tlHead"></div>
-      <button class="tl-h" id="tlA" role="slider" aria-label="구간 시작 지점 (좌우 화살표로 0.5초씩 조절)"></button>
-      <button class="tl-h" id="tlB" role="slider" aria-label="구간 끝 지점 (좌우 화살표로 0.5초씩 조절)"></button>
+    <div class="tl-mid">
+      <div class="tl-over" id="tlOver" title="전체 녹음 (확대 중에 누르면 그 위치로 이동)"><span class="v" id="tlPort" hidden></span></div>
+      <div class="tl-track" id="tlTrack">
+        <div class="tl-clip" id="tlClip"><div class="tl-win" id="tlWin"></div></div>
+        <div class="tl-ticks" id="tlTicks"></div>
+        <div class="tl-head" id="tlHead"></div>
+        <button class="tl-h" id="tlA" role="slider" aria-label="구간 시작 지점 (좌우 화살표로 조절)"></button>
+        <button class="tl-h" id="tlB" role="slider" aria-label="구간 끝 지점 (좌우 화살표로 조절)"></button>
+      </div>
     </div>
+    <div class="tl-zoom" role="group" aria-label="녹음 바 확대"><button class="tbtn" id="tlOut" aria-label="축소">−</button><button class="tbtn" id="tlAll">전체</button><button class="tbtn" id="tlIn" aria-label="확대">＋</button></div>
     <div class="tl-time" id="tlTime"></div>
+    <button class="tbtn" id="tlReset" style="visibility:hidden">원래대로</button>
   </footer>
 </section>
 
@@ -616,22 +781,47 @@ dialog.sheet[open]{animation:slideIn .22s ease-out}
         <input type="range" id="optSec" min="1" max="10" step="1" aria-label="기준 시간(초)">
         <output id="optSecOut">2초</output>
       </div>
-      <p>페이지를 빠르게 넘길 때 생기는 1~2초짜리 녹음 조각을 남기지 않습니다.</p>
+      <p>페이지를 빠르게 넘길 때 생기는 짧은 조각을 따로 구간으로 만들지 않고, 다음 쪽 구간의 앞부분에 이어 붙입니다.</p>
     </div>
     <div class="opt">
       <label class="check" id="optMergeLabel"><input type="checkbox" id="optMerge"><span id="optMergeText">2초 이내의 녹음은 이전 페이지 녹음 구간에 추가</span></label>
-      <p>지우는 대신, 넘기는 동안의 설명을 직전에 보던 페이지 녹음 뒤에 이어 붙입니다. 위 항목이 켜져 있을 때만 적용됩니다.</p>
+      <p>다음 쪽 대신, 직전에 보던 페이지 녹음 뒤에 이어 붙입니다. 위 항목이 켜져 있을 때만 적용됩니다.</p>
     </div>
   </div>
 </dialog>
 
+
+<!-- =====================================================================
+     대화상자: 휴지통 (홈의 톱니바퀴)
+     ===================================================================== -->
+<dialog id="trashDlg" class="sheet" aria-labelledby="trashTitle">
+  <div class="dlg-head"><h2 id="trashTitle">휴지통</h2><button class="xbtn" data-close aria-label="닫기">×</button></div>
+  <div class="dlg-body">
+    <p class="note-hint">삭제한 노트가 여기에 보관됩니다. <b>복원</b>하면 원래 폴더로 돌아가고, <b>완전 삭제</b>하면 이 브라우저에서 영구히 지워집니다. 이미 내 컴퓨터나 Google Drive에 저장해 둔 파일은 건드리지 않습니다.</p>
+    <div><button class="tbtn danger" id="trashEmpty">휴지통 비우기</button></div>
+    <ul class="trash-list" id="trashList"></ul>
+  </div>
+</dialog>
+
+<!-- =====================================================================
+     대화상자: 노트 옮기기
+     ===================================================================== -->
+<dialog id="moveDlg" aria-labelledby="moveTitle">
+  <div class="dlg-head"><h2 id="moveTitle">어느 폴더로 옮길까요?</h2><button class="xbtn" data-close aria-label="닫기">×</button></div>
+  <div class="dlg-body">
+    <p class="note-hint" id="moveHint"></p>
+    <ul class="recent" id="moveList"></ul>
+  </div>
+</dialog>
+
+<script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 /* =====================================================================
    0. 제작자 설정 — 딱 한 번만 입력 (사용자는 보지 않음)
    ===================================================================== */
-const GOOGLE_CLIENT_ID = '';   // 예: '1234567890-abcdefg.apps.googleusercontent.com'
+const GOOGLE_CLIENT_ID = window.STUDYPDF_CLIENT_ID || '';   // config.js 에 한 번만 입력 (또는 이 따옴표 안에 직접 입력)
 
 /* =====================================================================
    1. 기본 도구
@@ -657,11 +847,12 @@ const safeName = s => (s || '제목 없는 노트').replace(/[\\/:*?"<>|]/g, '_'
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, act, fn) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  if (act) { const b = document.createElement('button'); b.textContent = act; b.onclick = () => { t.remove(); fn(); }; t.appendChild(b); }
   document.body.appendChild(t);
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), act ? 7000 : 3200);
 }
 
 /* =====================================================================
@@ -746,7 +937,7 @@ async function loadAuth() {
 }
 function login() {
   return new Promise((res, rej) => {
-    if (!GOOGLE_CLIENT_ID) return rej(new Error('Google 로그인이 아직 설정되지 않았습니다. index.html 맨 위 GOOGLE_CLIENT_ID를 채워 주세요.'));
+    if (!GOOGLE_CLIENT_ID) return rej(new Error('Google 로그인이 아직 설정되지 않았습니다. config.js 의 클라이언트 ID를 채워 주세요.'));
     if (!window.google?.accounts?.oauth2) return rej(new Error('Google 로그인 모듈을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.'));
     const client = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
@@ -811,12 +1002,58 @@ $('accountBtn').onclick = e => {
 };
 $('logoutBtn').onclick = () => { $('acctMenu').hidden = true; logout(); };
 
+
 /* =====================================================================
-   5. 홈 — 노트 카드, 정렬
+   5. 홈 — 폴더 트리, 노트 카드, 정렬
+      · 맨 위 단계 = "저장 위치"(내 컴퓨터에서 고른 폴더 / Google Drive 폴더)
+      · 그 아래 폴더는 앱이 직접 관리하며, 저장할 때 같은 이름·같은 구조의 실제 폴더로 만들어집니다
+        예) 바탕화면 › 동아리 › 대학교 › 1-2학기 › 자료구조 › (노트 폴더)
    ===================================================================== */
 const SORTS = { created: '생성순', updated: '수정순', title: '이름순' };
 let sortMode = 'created';
+const HOME = { src: { local: true, drive: true }, sel: 'all', closed: {} };   // sel: 'all' | 'r:위치id' | 'f:폴더id'
+let FOLDERS = [];                                  // {id, rootId, parentId, name, createdAt}
 
+const srcOf = t => (t === 'drive' ? 'drive' : 'local');
+const srcLabel = t => (t === 'drive' ? 'Google Drive' : '내 컴퓨터');
+const noteTitle = n => n.title || '제목 없는 노트';
+const byCreated = (a, b) => (a.createdAt ?? a.usedAt ?? 0) - (b.createdAt ?? b.usedAt ?? 0);
+
+async function loadHomeState() {
+  FOLDERS = (await idb.get('kv', 'folders')) || [];
+  const ui = (await idb.get('kv', 'homeUI')) || {};
+  HOME.src = { local: true, drive: true, ...(ui.src || {}) };
+  HOME.sel = ui.sel || 'all'; HOME.closed = ui.closed || {};
+}
+const saveFolders = () => idb.put('kv', FOLDERS, 'folders');
+const saveHomeUI = () => idb.put('kv', { src: HOME.src, sel: HOME.sel, closed: HOME.closed }, 'homeUI');
+
+/* ── 폴더 계산 도구 ─────────────────────────────────────── */
+const folderById = id => FOLDERS.find(f => f.id === id);
+const kids = (rootId, parentId) => FOLDERS
+  .filter(f => f.rootId === rootId && (f.parentId || null) === (parentId || null))
+  .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+function folderChain(n) {                           // 노트가 든 폴더의 위에서 아래 순서 목록 (위치 제외)
+  const out = []; let f = n.folderId && folderById(n.folderId), guard = 0;
+  while (f && guard++ < 60) { out.unshift(f); f = f.parentId && folderById(f.parentId); }
+  return out;
+}
+const folderNames = n => folderChain(n).map(f => f.name);
+const pathLabel = n => [srcLabel(n.location.type), n.location.name, ...folderNames(n)].join(' › ');
+function descendantIds(id) {
+  const out = [id];
+  for (const f of FOLDERS.filter(x => x.parentId === id)) out.push(...descendantIds(f.id));
+  return out;
+}
+function askName(title, def = '') {
+  const v = prompt(title, def); if (v === null) return null;
+  const name = v.trim();
+  if (!name) { toast('이름을 입력해 주세요'); return null; }
+  if (/[\\/:*?"<>|]/.test(name)) { toast('폴더 이름에는 \\ / : * ? " < > | 문자를 쓸 수 없습니다'); return null; }
+  return name.slice(0, 60);
+}
+
+/* ── 정렬 메뉴 ──────────────────────────────────────────── */
 $('sortBtn').onclick = e => { e.stopPropagation(); $('sortMenu').hidden = !$('sortMenu').hidden; };
 $('sortMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
   sortMode = b.dataset.sort; idb.put('kv', sortMode, 'sort');
@@ -824,19 +1061,130 @@ $('sortMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
 });
 document.addEventListener('click', () => { $('sortMenu').hidden = true; $('acctMenu').hidden = true; });
 
+/* ── 저장 위치 토글 (G drive / 내 컴퓨터) ───────────────── */
+function bindSource(btn, key) {
+  btn.onclick = () => { HOME.src[key] = !HOME.src[key]; saveHomeUI(); renderHome(); };
+}
+bindSource($('srcDrive'), 'drive'); bindSource($('srcLocal'), 'local');
+
+/* ── 홈 그리기 ──────────────────────────────────────────── */
+function visibleNotes(all) {
+  const base = all.filter(n => !n.deletedAt && HOME.src[srcOf(n.location.type)]);
+  const sel = HOME.sel;
+  if (sel === 'all') return base;
+  if (sel.startsWith('r:')) return base.filter(n => n.location.id === sel.slice(2) && !n.folderId);
+  return base.filter(n => n.folderId === sel.slice(2));
+}
+
+async function renderTree(all) {
+  const locs = (await idb.all('locations')).filter(l => HOME.src[srcOf(l.type)]).sort(byCreated);
+  const live = all.filter(n => !n.deletedAt);
+  const cnt = (rootId, fid) => live.filter(n => n.location.id === rootId && (n.folderId || null) === (fid || null)).length;
+
+  // 고른 항목이 사라졌거나 숨겨졌으면 '전체'로
+  if (HOME.sel.startsWith('r:') && !locs.some(l => l.id === HOME.sel.slice(2))) HOME.sel = 'all';
+  if (HOME.sel.startsWith('f:')) {
+    const f = folderById(HOME.sel.slice(2));
+    if (!f || !locs.some(l => l.id === f.rootId)) HOME.sel = 'all';
+  }
+  const pathKeys = new Set([HOME.sel]);              // 고른 곳까지의 경로는 분홍색으로
+  if (HOME.sel.startsWith('f:')) {
+    let f = folderById(HOME.sel.slice(2));
+    while (f) { pathKeys.add('f:' + f.id); if (!f.parentId) pathKeys.add('r:' + f.rootId); f = f.parentId && folderById(f.parentId); }
+  }
+
+  $('srcDrive').setAttribute('aria-checked', HOME.src.drive);
+  $('srcLocal').setAttribute('aria-checked', HOME.src.local);
+
+  const ul = $('treeList'); ul.innerHTML = '';
+  const row = ({ key, depth, icon, label, count, hasKids, actions }) => {
+    const li = document.createElement('li'), r = document.createElement('div');
+    r.className = 'tn-row' + (pathKeys.has(key) ? ' on' : '') + (HOME.sel === key ? ' cur' : '');
+    r.style.setProperty('--d', depth);
+    const arrow = document.createElement('button'); arrow.className = 'tn-arrow';
+    arrow.disabled = !hasKids; arrow.textContent = HOME.closed[key] ? '▸' : '▾';
+    arrow.setAttribute('aria-label', HOME.closed[key] ? '펼치기' : '접기');
+    arrow.onclick = e => { e.stopPropagation(); HOME.closed[key] = !HOME.closed[key]; saveHomeUI(); renderHome(); };
+    const name = document.createElement('button'); name.className = 'tn-name';
+    name.innerHTML = `${icon}<span class="t"></span>`; name.querySelector('.t').textContent = label;
+    name.setAttribute('aria-current', HOME.sel === key ? 'true' : 'false');
+    name.onclick = () => { HOME.sel = key; saveHomeUI(); renderHome(); };
+    const c = document.createElement('span'); c.className = 'tn-cnt'; c.textContent = count;
+    const act = document.createElement('span'); act.className = 'tn-act';
+    (actions || []).forEach(([glyph, lab, fn]) => {
+      const b = document.createElement('button'); b.textContent = glyph; b.title = lab; b.setAttribute('aria-label', lab);
+      b.onclick = e => { e.stopPropagation(); fn(); }; act.appendChild(b);
+    });
+    r.append(arrow, name, c, act); li.appendChild(r);
+    return li;
+  };
+  const addKids = (parentLi, rootId, parentId, depth) => {
+    const ks = kids(rootId, parentId); if (!ks.length) return;
+    const sub = document.createElement('ul'); sub.className = 'tn-kids';
+    for (const f of ks) {
+      const li = row({ key: 'f:' + f.id, depth, icon: '<span aria-hidden="true">📁</span>', label: f.name, count: cnt(rootId, f.id),
+        hasKids: kids(rootId, f.id).length > 0,
+        actions: [['＋', '하위 폴더 만들기', () => addFolder(rootId, f.id)], ['✎', '이름 바꾸기', () => renameFolder(f)], ['🗑', '폴더 삭제', () => deleteFolder(f)]] });
+      if (!HOME.closed['f:' + f.id]) addKids(li, rootId, f.id, depth + 1);
+      sub.appendChild(li);
+    }
+    parentLi.appendChild(sub);
+  };
+
+  const shown = live.filter(n => HOME.src[srcOf(n.location.type)]).length;
+  ul.appendChild(row({ key: 'all', depth: 0, icon: '<span aria-hidden="true">🗂️</span>', label: '전체 노트', count: shown, hasKids: false }));
+  for (const loc of locs) {
+    const icon = loc.type === 'drive' ? '<svg width="18" height="18" aria-hidden="true"><use href="#i-g"/></svg>' : '<span aria-hidden="true">🖥️</span>';
+    const li = row({ key: 'r:' + loc.id, depth: 0, icon, label: loc.name, count: cnt(loc.id, null), hasKids: kids(loc.id, null).length > 0,
+      actions: [['＋', '폴더 만들기', () => addFolder(loc.id, null)], ['×', '저장 위치 목록에서 제거', () => removeRoot(loc)]] });
+    if (!HOME.closed['r:' + loc.id]) addKids(li, loc.id, null, 1);
+    ul.appendChild(li);
+  }
+  if (!locs.length) {
+    const li = document.createElement('li'); li.className = 'tree-note';
+    li.textContent = '저장 위치가 없습니다. 아래 “저장 위치 추가”로 내 컴퓨터의 폴더나 Google Drive 폴더를 등록하세요.';
+    ul.appendChild(li);
+  }
+  return locs;
+}
+
 async function renderHome() {
-  const notes = await idb.all('notes');
-  const title = n => n.title || '제목 없는 노트';
+  const all = await idb.all('notes');
+  const locs = await renderTree(all);
+  const title = noteTitle;
+  const notes = visibleNotes(all);
   notes.sort((a, b) =>
     sortMode === 'title'   ? title(a).localeCompare(title(b), 'ko') :
     sortMode === 'updated' ? b.updatedAt - a.updatedAt :
                              b.createdAt - a.createdAt);
 
+  const liveCount = all.filter(n => !n.deletedAt).length, trashCount = all.length - liveCount;
+  $('trashBadge').hidden = trashCount === 0; $('trashBadge').textContent = trashCount;
   $('sortLabel').textContent = SORTS[sortMode];
   $('sortMenu').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.sort === sortMode));
-  $('emptyHome').hidden = notes.length > 0;
+
+  $('emptyHome').hidden = !(liveCount === 0 && HOME.sel === 'all');
+  const ef = $('emptyFolder');
+  ef.hidden = !(notes.length === 0 && !(liveCount === 0 && HOME.sel === 'all'));
+  if (!ef.hidden) {
+    ef.innerHTML = '<b></b><span></span>';
+    ef.querySelector('b').textContent = HOME.sel === 'all' ? '보이는 노트가 없습니다' : '이 폴더에는 아직 노트가 없습니다';
+    ef.querySelector('span').textContent = HOME.sel === 'all'
+      ? '왼쪽 위의 G drive · 내 컴퓨터 스위치를 켜면 해당 위치의 노트가 보입니다.'
+      : '오른쪽 아래 “새 노트 만들기”를 누르면 이 폴더에 바로 저장됩니다.';
+  }
   $('grid').hidden = notes.length === 0;
-  $('fab').hidden = notes.length === 0;
+  $('fabWrap').hidden = liveCount === 0 && HOME.sel === 'all';
+
+  // 새 노트가 저장될 위치를 눈에 보이게
+  const where = $('fabWhere');
+  if (HOME.sel === 'all') where.hidden = true;
+  else {
+    let names = [];
+    if (HOME.sel.startsWith('r:')) { const l = locs.find(x => x.id === HOME.sel.slice(2)); if (l) names = [l.name]; }
+    else { let f = folderById(HOME.sel.slice(2)); while (f) { names.unshift(f.name); if (!f.parentId) { const l = locs.find(x => x.id === f.rootId); if (l) names.unshift(l.name); } f = f.parentId && folderById(f.parentId); } }
+    where.hidden = !names.length; where.textContent = '저장 위치: ' + names.join(' › ');
+  }
 
   const grid = $('grid'); grid.innerHTML = '';
   for (const n of notes) {
@@ -846,49 +1194,205 @@ async function renderHome() {
     if (n.thumb) th.style.backgroundImage = `url(${n.thumb})`; else th.textContent = 'PDF 없음';
     const cap = document.createElement('div'); cap.className = 'cap';
     const t = document.createElement('strong'); t.textContent = title(n);
-    const where = document.createElement('span');
-    where.textContent = `${n.location.type === 'drive' ? 'Google Drive' : '내 컴퓨터'} › ${n.location.name}`;
+    const wh = document.createElement('span'); wh.textContent = pathLabel(n); wh.title = pathLabel(n);
+    wh.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     const when = document.createElement('span');
     when.textContent = sortMode === 'created' ? `${ago(n.createdAt)} 생성` : `${ago(n.updatedAt)} 수정`;
-    cap.append(t, where, when); open.append(th, cap);
+    cap.append(t, wh, when); open.append(th, cap);
     open.onclick = () => openNote(n);
+    const mv = document.createElement('button'); mv.className = 'card-mv'; mv.textContent = '📁';
+    mv.setAttribute('aria-label', `${title(n)} 폴더 옮기기`); mv.title = '폴더 옮기기';
+    mv.onclick = () => openMove(n);
     const del = document.createElement('button'); del.className = 'card-del'; del.textContent = '×';
-    del.setAttribute('aria-label', `${title(n)} 삭제`);
-    del.onclick = () => deleteNote(n);
-    card.append(open, del); grid.appendChild(card);
+    del.setAttribute('aria-label', `${title(n)} 휴지통으로`); del.title = '휴지통으로';
+    del.onclick = () => trashNote(n);
+    card.append(open, mv, del); grid.appendChild(card);
   }
 }
 
-async function deleteNote(n) {
-  if (!confirm(`'${n.title || '제목 없는 노트'}'를 이 브라우저에서 지울까요? 이미 저장한 폴더·드라이브 파일은 남습니다.`)) return;
-  for (const s of n.segments) for (const p of s.parts) await idb.del('blobs', p.id);
-  await idb.del('blobs', 'pdf:' + n.id);
-  await idb.del('notes', n.id);
+/* ── 폴더 만들기 · 이름 바꾸기 · 삭제 ─────────────────── */
+async function addFolder(rootId, parentId) {
+  const name = askName('새 폴더 이름'); if (!name) return;
+  if (kids(rootId, parentId).some(f => f.name === name)) return toast('같은 이름의 폴더가 이미 있습니다');
+  const f = { id: uid(), rootId, parentId: parentId || null, name, createdAt: Date.now() };
+  FOLDERS.push(f); await saveFolders();
+  delete HOME.closed[parentId ? 'f:' + parentId : 'r:' + rootId];
+  HOME.sel = 'f:' + f.id; await saveHomeUI(); renderHome();
+}
+async function renameFolder(f) {
+  const name = askName('폴더 이름 바꾸기', f.name); if (!name || name === f.name) return;
+  if (kids(f.rootId, f.parentId).some(x => x.id !== f.id && x.name === name)) return toast('같은 이름의 폴더가 이미 있습니다');
+  const ids = new Set(descendantIds(f.id));
+  const saved = (await idb.all('notes')).some(n => n.savedAt && ids.has(n.folderId));
+  f.name = name; await saveFolders(); renderHome();
+  if (saved) toast('이미 저장된 파일은 이전 이름의 폴더에 남고, 다음 저장부터 새 이름의 폴더에 저장됩니다');
+}
+async function deleteFolder(f) {
+  const ids = new Set(descendantIds(f.id));
+  const all = await idb.all('notes');
+  const inside = all.filter(n => !n.deletedAt && ids.has(n.folderId));
+  if ((inside.length || ids.size > 1) &&
+      !confirm(`'${f.name}' 폴더${ids.size > 1 ? `(하위 폴더 ${ids.size - 1}개 포함)` : ''}와 안의 노트 ${inside.length}개를 휴지통으로 보낼까요?\n휴지통에서 복원하면 폴더도 원래대로 다시 만들어집니다.`)) return;
+  for (const n of inside) {
+    n.origin = { rootId: n.location.id, path: folderChain(n).map(x => ({ id: x.id, name: x.name, parentId: x.parentId })) };
+    n.deletedAt = Date.now(); await idb.put('notes', n);
+  }
+  FOLDERS = FOLDERS.filter(x => !ids.has(x.id)); await saveFolders();
+  renderHome();
+  if (inside.length) toast(`노트 ${inside.length}개를 휴지통으로 옮겼습니다`);
+}
+async function removeRoot(loc) {
+  const all = await idb.all('notes');
+  if (all.some(n => n.location.id === loc.id))
+    return toast('이 저장 위치에 노트(휴지통 포함)가 있어 제거할 수 없습니다. 먼저 노트를 옮기거나 완전 삭제해 주세요.');
+  if (!confirm(`'${loc.name}' 위치를 목록에서 제거할까요?\n내 컴퓨터·드라이브의 실제 폴더는 그대로 남습니다.`)) return;
+  FOLDERS = FOLDERS.filter(f => f.rootId !== loc.id); await saveFolders();
+  await idb.del('locations', loc.id);
+  renderHome();
+}
+
+/* ── 노트 옮기기 ──────────────────────────────────────── */
+async function openMove(n) {
+  const locs = (await idb.all('locations')).sort(byCreated);
+  const ul = $('moveList'); ul.innerHTML = '';
+  $('moveHint').textContent = `'${noteTitle(n)}'을(를) 옮길 폴더를 고르세요. 이미 저장한 파일은 이전 위치에 남고, 다음 저장부터 새 위치에 저장됩니다.`;
+  const add = (label, depth, loc, fid, icon) => {
+    const here = n.location.id === loc.id && (n.folderId || null) === (fid || null);
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.innerHTML = `<span class="ic">${icon}</span><span class="nm"><b></b><span>${here ? '현재 위치' : srcLabel(loc.type)}</span></span>`;
+    b.querySelector('b').textContent = label; b.style.paddingLeft = (12 + depth * 20) + 'px'; b.disabled = here;
+    b.onclick = () => moveNote(n, loc, fid);
+    li.appendChild(b); ul.appendChild(li);
+  };
+  const walk = (loc, pid, d) => kids(loc.id, pid).forEach(f => { add(f.name, d, loc, f.id, '📁'); walk(loc, f.id, d + 1); });
+  for (const loc of locs) {
+    add(loc.name, 0, loc, null, loc.type === 'drive' ? '<svg width="20" height="20"><use href="#i-g"/></svg>' : '🖥️');
+    walk(loc, null, 1);
+  }
+  if (!locs.length) ul.innerHTML = '<li class="note-hint">등록된 저장 위치가 없습니다.</li>';
+  $('moveDlg').showModal();
+}
+async function moveNote(n, loc, fid) {
+  const sameRoot = n.location.id === loc.id;
+  n.folderId = fid || null;
+  if (!sameRoot) {                                   // 다른 저장 위치로 가면 다음 저장 때 처음부터 다시 올림
+    n.location = { type: loc.type, id: loc.id, name: loc.name, handle: loc.handle || null, folderId: loc.folderId || null };
+    n.drive = {}; (n.takes || []).forEach(t => { t.driveId = null; });
+  }
+  n.updatedAt = Date.now(); await idb.put('notes', n);
+  $('moveDlg').close();
+  toast(`'${noteTitle(n)}'을(를) ${pathLabel(n)}(으)로 옮겼습니다`);
   renderHome();
 }
 
 /* =====================================================================
-   6. 새 노트 — 저장 위치 고르기 + 최근 위치 10개
+   5-1. 휴지통 — 삭제한 노트 보관 · 원래 위치로 복원 · 완전 삭제
+   ===================================================================== */
+async function trashNote(n) {
+  n.origin = { rootId: n.location.id, path: folderChain(n).map(f => ({ id: f.id, name: f.name, parentId: f.parentId })) };
+  n.deletedAt = Date.now();
+  await idb.put('notes', n);
+  toast(`'${noteTitle(n)}'을(를) 휴지통으로 옮겼습니다 (오른쪽 위 ⚙에서 복원할 수 있습니다)`);
+  renderHome();
+}
+async function purgeNote(n) {
+  const keys = ['pdf:' + n.id, ...(n.takes || []).map(t => t.id), ...n.segments.flatMap(s => (s.parts || []).map(p => p.id))];
+  for (const k of keys) await idb.del('blobs', k);
+  if (n.recording) for (let k = 0; ; k++) {          // 끝맺지 못한 녹음 조각
+    const key = `chunk:${n.recording.takeId}:${k}`;
+    if (!(await idb.get('blobs', key))) break;
+    await idb.del('blobs', key);
+  }
+  await idb.del('notes', n.id);
+}
+async function restoreNote(n) {
+  // 저장 위치가 목록에서 사라졌으면 노트에 남은 정보로 되살림
+  if (!(await idb.get('locations', n.location.id)))
+    await idb.put('locations', { id: n.location.id, type: n.location.type, name: n.location.name,
+      handle: n.location.handle || null, folderId: n.location.folderId || null, createdAt: Date.now(), usedAt: Date.now() });
+  let parent = null;                                  // 지워진 폴더는 같은 id·이름으로 다시 만듦
+  for (const p of (n.origin?.path || [])) {
+    if (!folderById(p.id)) FOLDERS.push({ id: p.id, rootId: n.location.id, parentId: parent, name: p.name, createdAt: Date.now() });
+    parent = p.id;
+  }
+  await saveFolders();
+  n.folderId = parent;
+  delete n.deletedAt; delete n.origin;
+  await idb.put('notes', n);
+  if (!HOME.src[srcOf(n.location.type)]) { HOME.src[srcOf(n.location.type)] = true; await saveHomeUI(); }
+  toast(`'${noteTitle(n)}'을(를) ${pathLabel(n)}에 복원했습니다`);
+}
+async function renderTrash() {
+  const items = (await idb.all('notes')).filter(n => n.deletedAt).sort((a, b) => b.deletedAt - a.deletedAt);
+  const ul = $('trashList'); ul.innerHTML = '';
+  $('trashEmpty').disabled = items.length === 0;
+  if (!items.length) { ul.innerHTML = '<li class="tr-empty">휴지통이 비어 있습니다.</li>'; return; }
+  for (const n of items) {
+    const li = document.createElement('li'); li.className = 'tr-item';
+    const th = document.createElement('div'); th.className = 'tr-th'; if (n.thumb) th.style.backgroundImage = `url(${n.thumb})`;
+    const info = document.createElement('div');
+    const orig = [srcLabel(n.location.type), n.location.name, ...(n.origin?.path || []).map(p => p.name)].join(' › ');
+    info.innerHTML = '<b></b><small></small>';
+    info.querySelector('b').textContent = noteTitle(n);
+    info.querySelector('small').textContent = `원래 위치 ${orig} · ${ago(n.deletedAt)} 삭제`;
+    const btns = document.createElement('div'); btns.className = 'tr-btns';
+    const rs = document.createElement('button'); rs.className = 'tbtn'; rs.textContent = '복원';
+    rs.onclick = async () => { await restoreNote(n); await renderTrash(); renderHome(); };
+    const pg = document.createElement('button'); pg.className = 'tbtn danger'; pg.textContent = '완전 삭제';
+    pg.onclick = async () => {
+      if (!confirm(`'${noteTitle(n)}'을(를) 완전히 지울까요? 이 브라우저에서는 되돌릴 수 없습니다.`)) return;
+      await purgeNote(n); await renderTrash(); renderHome();
+    };
+    btns.append(rs, pg);
+    li.append(th, info, btns); ul.appendChild(li);
+  }
+}
+$('trashBtn').onclick = async () => { await renderTrash(); $('trashDlg').showModal(); };
+$('trashEmpty').onclick = async () => {
+  const items = (await idb.all('notes')).filter(n => n.deletedAt);
+  if (!items.length || !confirm(`휴지통의 노트 ${items.length}개를 모두 완전히 지울까요? 되돌릴 수 없습니다.`)) return;
+  for (const n of items) await purgeNote(n);
+  await renderTrash(); renderHome();
+};
+
+/* =====================================================================
+   6. 새 노트 — 저장 위치 고르기 (고른 폴더가 있으면 거기에 바로 저장)
    ===================================================================== */
 const MAX_RECENT = 10;
-document.querySelectorAll('[data-new-note]').forEach(b => b.onclick = openNewDialog);
+let pickMode = 'note';                               // 'note' = 새 노트를 만들 위치 / 'root' = 저장 위치만 등록
+document.querySelectorAll('[data-new-note]').forEach(b => b.onclick = onNewNote);
+$('addRoot').onclick = () => openNewDialog('root');
 
-async function openNewDialog() {
+async function onNewNote() {
+  const sel = HOME.sel;
+  if (sel === 'all') return openNewDialog('note');
+  const rootId = sel.startsWith('r:') ? sel.slice(2) : folderById(sel.slice(2))?.rootId;
+  const loc = rootId && await idb.get('locations', rootId);
+  if (!loc) return openNewDialog('note');
+  try {
+    if (loc.type === 'drive' && !loggedIn()) await login();
+    await createNote(loc, sel.startsWith('f:') ? sel.slice(2) : null);
+  } catch (e) { toast(e.message); }
+}
+
+async function openNewDialog(mode = 'note') {
+  pickMode = mode === 'root' ? 'root' : 'note';
   $('driveRow').hidden = true;
+  $('newDlgTitle').textContent = pickMode === 'root' ? '저장 위치 추가' : '어디에 저장할까요?';
   if (!window.showDirectoryPicker) $('localHint').textContent = '이 브라우저는 폴더 선택을 지원하지 않아 압축 파일로 내려받습니다';
   await renderRecent();
   $('newDlg').showModal();
 }
 
 async function renderRecent() {
-  const list = (await idb.all('locations')).sort((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT);
+  const list = pickMode === 'root' ? [] : (await idb.all('locations')).sort((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT);
   $('recentTitle').hidden = list.length === 0;
   const ul = $('recentList'); ul.innerHTML = '';
   for (const loc of list) {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.innerHTML = `<span class="ic">${loc.type === 'drive' ? '<svg width="20" height="20"><use href="#i-g"/></svg>' : '🖥️'}</span>
-      <span class="nm"><b></b><span>${loc.type === 'drive' ? 'Google Drive' : '내 컴퓨터'}</span></span>
+      <span class="nm"><b></b><span>${srcLabel(loc.type)}</span></span>
       <span class="when">${ago(loc.usedAt)}</span>`;
     b.querySelector('b').textContent = loc.name;
     b.onclick = async () => {
@@ -899,6 +1403,16 @@ async function renderRecent() {
     };
     li.appendChild(b); ul.appendChild(li);
   }
+}
+
+async function chooseLocation(loc) {
+  if (pickMode === 'root') {
+    loc.createdAt ??= Date.now(); loc.usedAt = Date.now();
+    await idb.put('locations', loc);
+    $('newDlg').close();
+    HOME.sel = 'r:' + loc.id; HOME.src[srcOf(loc.type)] = true; await saveHomeUI();
+    await renderHome(); toast(`저장 위치 '${loc.name}'를 추가했습니다`);
+  } else await createNote(loc);
 }
 
 $('pickLocal').onclick = async () => {
@@ -915,7 +1429,7 @@ $('pickLocal').onclick = async () => {
     }
     loc ||= { id: uid(), type: 'local', name: h.name, handle: h };
   }
-  await createNote(loc);
+  await chooseLocation(loc);
 };
 
 $('pickDrive').onclick = () => { $('driveRow').hidden = false; $('driveFolder').focus(); $('driveFolder').select(); };
@@ -925,21 +1439,20 @@ $('driveGo').onclick = async () => {
     const name = $('driveFolder').value.trim() || 'StudyPDF';
     const loc = (await idb.all('locations')).find(l => l.type === 'drive' && l.name === name)
              || { id: uid(), type: 'drive', name, folderId: null };
-    await createNote(loc);
+    await chooseLocation(loc);
   } catch (e) { toast(e.message); }
 };
 $('driveFolder').onkeydown = e => { if (e.key === 'Enter') $('driveGo').click(); };
 
-async function createNote(loc) {
-  loc.usedAt = Date.now();
-  await idb.put('locations', loc);
-  const all = (await idb.all('locations')).sort((a, b) => b.usedAt - a.usedAt);
-  for (const old of all.slice(MAX_RECENT)) await idb.del('locations', old.id);
+async function createNote(loc, folderId = null) {
+  loc.usedAt = Date.now(); loc.createdAt ??= loc.usedAt;
+  await idb.put('locations', loc);                      // 저장 위치는 트리의 뿌리이므로 지우지 않음
 
   const note = {
     id: uid(), title: '', createdAt: Date.now(), updatedAt: Date.now(),
     location: { type: loc.type, id: loc.id, name: loc.name, handle: loc.handle || null, folderId: loc.folderId || null },
-    notes: {}, segments: [], drive: {}, thumb: null
+    folderId: folderId || null,
+    notes: {}, segments: [], takes: [], captions: [], drive: {}, thumb: null
   };
   await idb.put('notes', note);
   $('newDlg').close();
@@ -951,14 +1464,13 @@ async function createNote(loc) {
 /* =====================================================================
    7. 노트 열기 · PDF · 페이지 구성
       - 필기·녹음·자막은 "쪽 번호"가 아니라 "페이지 고유 id(pid)"에 붙입니다.
-        그래서 중간에 빈 페이지를 끼워 넣어도 기존 필기·녹음이 밀리지 않습니다.
-      - note.pages = [{id, src}] (PDF 쪽)  /  [{id, blank:true}] (빈 페이지)
+      - note.pages = [{id, src}]
         원래 PDF 쪽의 id는 "1", "2", …(옛 노트와 호환)
    ===================================================================== */
 const S = {
   note: null, pdf: null, page: 1, numPages: 0, pdfPages: 0, ratio: 1.414, view: 'page',
   session: false, stream: null, rec: null, recInfo: null, tick: null,
-  lastKept: null, selSeg: null
+  lastKept: null, selSeg: null, take: null
 };
 const pgs = () => S.note?.pages || [];
 const pidAt = (pos = S.page) => pgs()[pos - 1]?.id;
@@ -967,8 +1479,10 @@ const ratioCache = {};
 
 async function openNote(n) {
   S.note = n; S.pdf = null; S.page = 1; S.numPages = 0; S.pdfPages = 0; S.lastKept = null; S.selSeg = null;
-  n.captions ||= [];
-  n.segments.forEach(s => { if (!s.pid) s.pid = String(s.page); });      // 1차 버전 노트 호환
+  n.captions ||= []; n.takes ||= []; n.boxes ||= [];
+  setTool(false); selectBox(null); tlView = null; ai.msg = '';
+  n.segments.forEach(s => { if (!s.pid && s.page != null) s.pid = String(s.page); });   // 1차 버전 노트 호환
+  if ([migrateNote(n), dropBlanks(n), joinEdges(n)].some(Boolean)) await idb.put('notes', n);                          // 구간마다 파일이 따로 있던 옛 노트를 변환
   $('home').hidden = true; $('editor').hidden = false;
   $('titleInput').value = n.title || '';
   $('saveLog').textContent = n.savedAt ? `마지막 저장 ${ago(n.savedAt)}` : '';
@@ -978,6 +1492,8 @@ async function openNote(n) {
   if (pdfBlob) await loadPdf(pdfBlob); else showPdfEmpty();
   setTopFold(!!(S.pdf && n.title));            // 이미 제목·PDF가 있으면 상단은 접어서 시작
   renderSaveZone();
+  if (n.recording && S.pdf) await recoverRecording(n);     // 창이 닫혀 끝맺지 못한 녹음 복구
+  syncAiUI(); aiResume();
 }
 
 function showPdfEmpty() {
@@ -994,14 +1510,14 @@ function ensurePages() {
     n.pages = [];
     for (let i = 1; i <= S.pdfPages; i++) n.pages.push({ id: String(i), src: i });
   } else {                                     // PDF를 더 긴 것으로 바꾼 경우 새 쪽을 뒤에 붙임
-    const have = new Set(n.pages.filter(p => !p.blank).map(p => p.src));
+    const have = new Set(n.pages.map(p => p.src));
     for (let i = 1; i <= S.pdfPages; i++) if (!have.has(i)) n.pages.push({ id: String(i), src: i });
   }
 }
 
 async function loadPdf(blob) {
   S.pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-  S.pdfPages = S.pdf.numPages;
+  S.pdfPages = S.pdf.numPages; for (const k in ratioCache) delete ratioCache[k];
   ensurePages();
   S.numPages = pgs().length;
   S.page = Math.min(Math.max(S.page, 1), S.numPages);
@@ -1032,7 +1548,7 @@ async function takePdf(file) {
   stashNotes();
   await idb.put('blobs', file, 'pdf:' + S.note.id);
   if (!S.note.title) { S.note.title = file.name.replace(/\.pdf$/i, ''); $('titleInput').value = S.note.title; }
-  S.note.drive.pdfId = null;
+  S.note.drive.pdfId = null; S.note.drive.annKey = null;
   S.page = 1;
   await loadPdf(file);
   S.note.thumb = await makeThumb();
@@ -1045,9 +1561,9 @@ pane.addEventListener('dragover', e => { e.preventDefault(); pane.classList.add(
 pane.addEventListener('dragleave', () => pane.classList.remove('drag'));
 pane.addEventListener('drop', e => { e.preventDefault(); pane.classList.remove('drag'); takePdf(e.dataTransfer.files[0]); });
 
-/* ── 그리기: 한 쪽을 canvas에 (빈 페이지 포함) ───────────────── */
+/* ── 그리기: 한 쪽을 canvas에 ───────────────── */
 async function ratioOf(pg) {
-  if (pg.blank || pg.src > S.pdfPages) return S.ratio;
+  if (pg.src > S.pdfPages) return S.ratio;
   if (ratioCache[pg.src]) return ratioCache[pg.src];
   const p = await S.pdf.getPage(pg.src), v = p.getViewport({ scale: 1 });
   return (ratioCache[pg.src] = v.height / v.width);
@@ -1055,7 +1571,7 @@ async function ratioOf(pg) {
 async function drawPage(canvas, pg, cssW) {
   const dpr = window.devicePixelRatio || 1;
   if (canvas._task) { try { canvas._task.cancel(); } catch {} canvas._task = null; }
-  if (pg.blank || pg.src > S.pdfPages) {
+  if (pg.src > S.pdfPages) {
     const h = cssW * S.ratio;
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(h * dpr);
     canvas.style.width = cssW + 'px'; canvas.style.height = h + 'px';
@@ -1063,7 +1579,7 @@ async function drawPage(canvas, pg, cssW) {
     c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
     c.fillStyle = '#D0D0D0'; c.textAlign = 'center';
     c.font = `700 ${Math.round(canvas.width / 24)}px Pretendard, sans-serif`;
-    c.fillText(pg.blank ? '빈 페이지' : '원본 PDF에 없는 쪽', canvas.width / 2, canvas.height / 2);
+    c.fillText('원본 PDF에 없는 쪽', canvas.width / 2, canvas.height / 2);
     return;
   }
   const page = await S.pdf.getPage(pg.src), base = page.getViewport({ scale: 1 });
@@ -1087,7 +1603,9 @@ async function render() {
   if (aw < 60 || ah < 60) return;
   let w = Math.min(aw, 1100);
   if (w * ratio > ah) w = ah / ratio;
-  await drawPage($('pdfCanvas'), pg, Math.floor(w));
+  w = Math.floor(w);
+  $('tbLayer').style.setProperty('--pw', w + 'px');
+  await drawPage($('pdfCanvas'), pg, w); placeBar();
 }
 
 /* ── 스크롤 보기: 위아래로 이어 읽기 (스크롤바를 끌어서 이동) ─── */
@@ -1103,12 +1621,11 @@ function buildScroll() {
     wrap.style.width = w + 'px'; wrap.style.height = (w * S.ratio) + 'px';
     const cv = document.createElement('canvas'); wrap.appendChild(cv);
     const tag = document.createElement('span'); tag.className = 'pgno'; tag.textContent = i + 1; wrap.appendChild(tag);
-    const ins = document.createElement('button'); ins.className = 'pg-ins'; ins.textContent = '＋ 여기에 빈 페이지 추가';
-    ins.onclick = () => insertBlank(i + 1); wrap.appendChild(ins);
+    const ly = document.createElement('div'); ly.className = 'tb-layer'; ly.style.setProperty('--pw', w + 'px'); wrap.appendChild(ly); wrap._tb = ly;
     sv.appendChild(wrap); pgEls.push(wrap);
   });
   io = new IntersectionObserver(onIntersect, { root: sv, rootMargin: '700px 0px' });
-  pgEls.forEach(e => io.observe(e));
+  pgEls.forEach((e, i) => { io.observe(e); fillLayer(e._tb, pgs()[i].id); });
 }
 function onIntersect(entries) {
   for (const en of entries) {
@@ -1151,7 +1668,7 @@ function setView(v) {
   $('viewScroll').setAttribute('aria-pressed', v === 'scroll');
   $('pdfView').hidden = v !== 'page'; $('scrollView').hidden = v !== 'scroll';
   if (!S.pdf) return;
-  if (v === 'page') render(); else { buildScroll(); scrollToPage(S.page); }
+  if (v === 'page') { io?.disconnect(); $('scrollView').innerHTML = ''; pgEls.length = 0; fillLayer($('tbLayer'), pidAt()); render(); } else { $('tbLayer').innerHTML = ''; buildScroll(); scrollToPage(S.page); }
 }
 $('viewPage').onclick = () => setView('page');
 $('viewScroll').onclick = () => setView('scroll');
@@ -1169,10 +1686,10 @@ function renderNavTexts() {
   $('pageNo').textContent = `${S.page} / ${S.numPages}`;
   $('prevBtn').disabled = S.page <= 1;
   $('nextBtn').disabled = S.page >= S.numPages;
-  $('blankDel').hidden = !pgs()[S.page - 1]?.blank;
 }
 function showPageUI() {
   savedRange = null;                              // 다른 쪽의 선택 영역을 끌고 오지 않음(색 적용 오류 원인)
+  if (S.view === 'page') { selectBox(null); fillLayer($('tbLayer'), pidAt()); }
   renderNavTexts();
   $('notesPage').textContent = `${S.page}쪽`;
   $('recPage').textContent = ` ${S.page}쪽`;
@@ -1181,7 +1698,272 @@ function showPageUI() {
 }
 
 /* =====================================================================
-   8. 페이지 이동 — 넘길 때마다 녹음을 끊고 새로 시작
+   7-1. 텍스트 상자 — PDF 쪽 위에 바로 글을 얹고, 옮기고, 크기를 조절
+        note.boxes = [{id, pid, x, y, w, h, text, color, size, bold, bg}]
+        x·w·size 는 쪽 너비, y·h 는 쪽 높이에 대한 비율(0~1)
+   ===================================================================== */
+const tb = { tool: false, sel: null, edit: false, last: { color: '#e2412f', size: .022, bold: false, bg: '' } };
+const TB_BG = ['', 'white', 'yellow'], TB_BGN = { '': '배경 없음', white: '흰 배경', yellow: '노란 배경' };
+const TB_DIRS = { nw: [0, 0], n: [50, 0], ne: [100, 0], e: [100, 50], se: [100, 100], s: [50, 100], sw: [0, 100], w: [0, 50] };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const boxById = id => S.note?.boxes?.find(b => b.id === id);
+const boxNode = id => document.querySelector(`#pdfStage .tb[data-id="${id}"]`);
+
+function styleBox(el, b) {
+  el.style.left = b.x * 100 + '%'; el.style.top = b.y * 100 + '%';
+  el.style.width = b.w * 100 + '%'; el.style.minHeight = b.h * 100 + '%';
+  el.style.setProperty('--fs', b.size); el.style.color = b.color; el.style.fontWeight = b.bold ? 800 : 500;
+  el.classList.toggle('white', b.bg === 'white'); el.classList.toggle('yellow', b.bg === 'yellow');
+}
+function makeBoxEl(b) {
+  const el = document.createElement('div'); el.className = 'tb'; el.dataset.id = b.id; el.tabIndex = 0;
+  el.setAttribute('role', 'group'); el.setAttribute('aria-label', '텍스트 상자');
+  const tx = document.createElement('div'); tx.className = 'tb-tx'; tx.textContent = b.text; el.appendChild(tx);
+  styleBox(el, b);
+  return el;
+}
+function fillLayer(layer, pid) {
+  layer.innerHTML = ''; layer.dataset.pid = pid || '';
+  (S.note?.boxes || []).filter(b => b.pid === pid).forEach(b => layer.appendChild(makeBoxEl(b)));
+  if (tb.sel && layer.querySelector(`[data-id="${tb.sel}"]`)) { const ed = tb.edit; showSel(); if (ed) startEdit(); }
+}
+function setTool(on) {
+  tb.tool = on; if (on) selectBox(null);
+  $('pdfStage').classList.toggle('tooling', on);
+  $('tbBtn').setAttribute('aria-pressed', on);
+  $('tbBtn').textContent = on ? 'PDF 위를 누르거나 끌어서 그리기' : '＋ 텍스트 상자';
+}
+$('tbBtn').onclick = () => setTool(!tb.tool);
+
+/* 선택 · 편집 */
+function selectBox(id) {
+  if (tb.sel && tb.sel !== id) {
+    const old = boxById(tb.sel), el = boxNode(tb.sel);
+    if (old && !old.text.trim()) { S.note.boxes = S.note.boxes.filter(b => b !== old); el?.remove(); touch(); }   // 빈 상자는 남기지 않음
+    else if (el) { el.classList.remove('sel', 'editing'); el.querySelectorAll('.tb-hd').forEach(h => h.remove()); el.firstChild.contentEditable = 'false'; }
+    tb.edit = false;
+  }
+  tb.sel = id;
+  if (id) showSel(); else $('tbBar').hidden = true;
+}
+function showSel() {
+  const el = boxNode(tb.sel); if (!el) return;
+  el.classList.add('sel');
+  if (!el.querySelector('.tb-hd')) for (const [d, [x, y]] of Object.entries(TB_DIRS)) {
+    const h = document.createElement('span'); h.className = 'tb-hd'; h.dataset.d = d;
+    h.style.left = x + '%'; h.style.top = y + '%'; h.style.cursor = (d.length === 1 ? (d === 'n' || d === 's' ? 'ns' : 'ew') : d === 'nw' || d === 'se' ? 'nwse' : 'nesw') + '-resize';
+    el.appendChild(h);
+  }
+  drawBar();
+}
+function startEdit() {
+  const el = boxNode(tb.sel); if (!el) return;
+  const tx = el.firstChild; tb.edit = true; el.classList.add('editing');
+  try { tx.contentEditable = 'plaintext-only'; } catch { tx.contentEditable = 'true'; }
+  tx.focus({ preventScroll: true });
+  const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function stopEdit() {
+  const el = boxNode(tb.sel), b = boxById(tb.sel); tb.edit = false;
+  if (!el || !b) return;
+  if (!b.text.trim()) return selectBox(null);
+  el.classList.remove('editing'); el.firstChild.contentEditable = 'false'; el.focus({ preventScroll: true });
+}
+function removeBox() {
+  const b = boxById(tb.sel); if (!b) return;
+  const note = S.note;
+  note.boxes = note.boxes.filter(k => k !== b); boxNode(b.id)?.remove();
+  tb.sel = null; tb.edit = false; $('tbBar').hidden = true; touch();
+  if (b.text.trim()) toast('텍스트 상자를 지웠습니다', '되돌리기', () => {
+    if (S.note !== note) return;
+    note.boxes.push(b); touch(); refreshLayers();
+  });
+}
+function refreshLayers() {
+  if (!S.pdf) return;
+  if (S.view === 'page') fillLayer($('tbLayer'), pidAt());
+  else pgEls.forEach(w => fillLayer(w._tb, w._tb.dataset.pid));
+}
+
+/* 상자 위에 뜨는 도구: 색 · 글자 크기 · 굵게 · 배경 · 삭제 */
+function drawBar() {
+  const b = boxById(tb.sel), bar = $('tbBar'); if (!b) { bar.hidden = true; return; }
+  bar.hidden = false; bar.innerHTML = '';
+  const add = (cls, txt, label, fn, on) => {
+    const k = document.createElement('button'); k.className = cls; k.textContent = txt; k.title = label; k.setAttribute('aria-label', label);
+    if (on !== undefined) k.setAttribute('aria-pressed', on);
+    k.onclick = fn; bar.appendChild(k); return k;
+  };
+  const set = p => { Object.assign(b, p); for (const q in p) tb.last[q] = p[q]; styleBox(boxNode(b.id), b); touch(); drawBar(); };
+  COLORS.forEach(([c, nm]) => { add('c', '', `${nm} 글자`, () => set({ color: c.toLowerCase() }), b.color === c.toLowerCase()).style.background = c; });
+  bar.appendChild(document.createElement('i'));
+  add('b', '가−', '글자 작게', () => set({ size: clamp(+(b.size / 1.15).toFixed(4), .008, .12) }));
+  add('b', '가＋', '글자 크게', () => set({ size: clamp(+(b.size * 1.15).toFixed(4), .008, .12) }));
+  add('b', 'B', '굵게', () => set({ bold: !b.bold }), !!b.bold);
+  add('b', TB_BGN[b.bg || ''], '배경 바꾸기', () => set({ bg: TB_BG[(TB_BG.indexOf(b.bg || '') + 1) % 3] }));
+  add('b', '삭제', '텍스트 상자 삭제', removeBox);
+  placeBar();
+}
+$('tbBar').addEventListener('pointerdown', e => e.preventDefault());     // 편집 중 커서를 잃지 않게
+$('tbBar').addEventListener('mousedown', e => e.preventDefault());
+function placeBar() {
+  const bar = $('tbBar'), el = tb.sel && boxNode(tb.sel);
+  if (!el || bar.hidden) return;
+  const st = $('pdfStage').getBoundingClientRect(), r = el.getBoundingClientRect(), H = bar.offsetHeight;
+  if (r.bottom < st.top || r.top > st.bottom) { bar.style.visibility = 'hidden'; return; }
+  bar.style.visibility = '';
+  let y = r.top - st.top - H - 12; if (y < 4) y = r.bottom - st.top + 12;
+  bar.style.top = clamp(y, 4, Math.max(4, st.height - H - 4)) + 'px';
+  bar.style.left = clamp(r.left - st.left, 4, Math.max(4, st.width - bar.offsetWidth - 4)) + 'px';
+}
+$('scrollView').addEventListener('scroll', placeBar);
+
+/* 만들기(누르기 = 기본 크기, 끌기 = 그 크기) · 옮기기 · 크기 조절 */
+function trackPointer(el, e, move, done) {
+  try { el.setPointerCapture(e.pointerId); } catch {}
+  const up = ev => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); done(ev); };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+$('pdfStage').addEventListener('pointerdown', e => {
+  const layer = e.target.closest('.tb-layer'); if (!layer || e.button > 0) return;
+  const R = layer.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+  if (tb.tool) {
+    e.preventDefault();
+    const g = document.createElement('div'); g.className = 'tb-ghost'; layer.appendChild(g);
+    let x0 = sx - R.left, y0 = sy - R.top, w = 0, h = 0, x = x0, y = y0;
+    trackPointer(layer, e, ev => {
+      const x1 = clamp(ev.clientX - R.left, 0, R.width), y1 = clamp(ev.clientY - R.top, 0, R.height);
+      x = Math.min(x0, x1); y = Math.min(y0, y1); w = Math.abs(x1 - x0); h = Math.abs(y1 - y0);
+      Object.assign(g.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    }, ev => {
+      g.remove(); setTool(false);
+      if (ev.type === 'pointercancel') return;
+      const bw = w < 12 ? .32 : Math.max(w / R.width, .05), bh = w < 12 ? 0 : h / R.height;
+      const b = { id: uid(), pid: layer.dataset.pid, x: clamp(x / R.width, 0, 1 - bw), y: clamp(y / R.height, 0, .97), w: bw, h: bh, text: '', ...tb.last };
+      (S.note.boxes ||= []).push(b); layer.appendChild(makeBoxEl(b)); touch();
+      selectBox(b.id); startEdit();
+    });
+    return;
+  }
+  const el = e.target.closest('.tb'); if (!el) return;
+  const b = boxById(el.dataset.id); if (!b) return;
+  const dir = e.target.dataset?.d;
+  if (!dir && tb.edit && tb.sel === b.id) return;                        // 편집 중에는 글자 선택
+  e.preventDefault();
+  const was = tb.sel === b.id; selectBox(b.id); if (!tb.edit) el.focus({ preventScroll: true });
+  const o = { x: b.x, y: b.y, w: b.w, h: el.offsetHeight / R.height }; let moved = false;
+  trackPointer(el, e, ev => {
+    let dx = (ev.clientX - sx) / R.width, dy = (ev.clientY - sy) / R.height;
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+    moved = true;
+    if (!dir) { b.x = clamp(o.x + dx, 0, Math.max(0, 1 - o.w)); b.y = clamp(o.y + dy, 0, Math.max(0, 1 - o.h)); }
+    else {
+      if (dir.includes('e')) b.w = clamp(o.w + dx, .04, 1 - o.x);
+      if (dir.includes('w')) { dx = clamp(dx, -o.x, o.w - .04); b.x = o.x + dx; b.w = o.w - dx; }
+      if (dir.includes('s')) b.h = clamp(o.h + dy, .01, 1 - o.y);
+      if (dir.includes('n')) { dy = clamp(dy, -o.y, o.h - .01); b.y = o.y + dy; b.h = o.h - dy; }
+    }
+    styleBox(el, b); placeBar();
+  }, () => { if (moved) touch(); else if (was && !dir) startEdit(); placeBar(); });
+});
+$('pdfStage').addEventListener('dblclick', e => { const el = e.target.closest('.tb'); if (el && !tb.edit) { selectBox(el.dataset.id); startEdit(); } });
+document.addEventListener('pointerdown', e => {                          // 바깥을 누르면 선택 해제
+  if (tb.sel && !e.target.closest?.('.tb, .tb-bar')) selectBox(null);
+}, true);
+$('pdfStage').addEventListener('input', e => {
+  const b = e.target.classList?.contains('tb-tx') && boxById(tb.sel); if (!b) return;
+  b.text = (e.target.contentEditable === 'plaintext-only' ? e.target.textContent : e.target.innerText).replace(/\n$/, '');
+  touch(); placeBar();
+});
+$('pdfStage').addEventListener('keydown', e => {
+  const el = e.target.closest?.('.tb'); if (!el) return;
+  e.stopPropagation();
+  if (tb.edit) { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); stopEdit(); } return; }
+  if (tb.sel !== el.dataset.id) { if (e.key === 'Enter') { e.preventDefault(); selectBox(el.dataset.id); } return; }
+  const b = boxById(tb.sel), k = e.shiftKey ? .02 : .004, mv = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, -k], ArrowDown: [0, k] }[e.key];
+  if (mv) { e.preventDefault(); b.x = clamp(b.x + mv[0], 0, Math.max(0, 1 - b.w)); b.y = clamp(b.y + mv[1], 0, .98); styleBox(el, b); placeBar(); touch(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeBox(); }
+  else if (e.key === 'Enter') { e.preventDefault(); startEdit(); }
+  else if (e.key === 'Escape') selectBox(null);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && tb.tool) setTool(false); });
+
+/* 저장용: 텍스트 상자를 그려 넣은 PDF 만들기 (원본 lecture.pdf 는 그대로 둠)
+   한글 글꼴 문제를 피하려고, 화면에 보이는 모양 그대로 선명한 그림으로 얹습니다. */
+const loadScript = (src, msg) => new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(new Error(msg)); }; document.head.appendChild(s);
+});
+function boxImage(b, layer) {
+  const el = makeBoxEl(b); layer.appendChild(el);
+  const L = layer.getBoundingClientRect(), R = el.getBoundingClientRect(), K = 3, cs = getComputedStyle(el), fs = parseFloat(cs.fontSize);
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(R.width * K); cv.height = Math.ceil(R.height * K);
+  const c = cv.getContext('2d'); c.scale(K, K);
+  if (b.bg) { c.fillStyle = b.bg === 'white' ? '#fff' : '#FFF3A6'; c.fillRect(0, 0, R.width, R.height); }
+  c.fillStyle = b.color; c.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+  const asc = c.measureText('가').fontBoundingBoxAscent, node = el.firstChild.firstChild, lines = [];
+  if (node) for (let i = 0, r = document.createRange(); i < node.length;) {       // 화면의 줄바꿈 위치를 그대로 읽음
+    const ch = String.fromCodePoint(node.data.codePointAt(i));
+    r.setStart(node, i); r.setEnd(node, i + ch.length); i += ch.length;
+    if (ch === '\n') continue;
+    const q = r.getBoundingClientRect(), last = lines[lines.length - 1];
+    if (last && Math.abs(q.top - last.top) < fs * .7) last.s += ch;
+    else lines.push({ s: ch, top: q.top, left: q.left });
+  }
+  lines.forEach(l => c.fillText(l.s, l.left - R.left, l.top - R.top + asc));
+  el.remove();
+  return { cv, x: (R.left - L.left) / L.width, y: (R.top - L.top) / L.height, w: R.width / L.width, h: R.height / L.height };
+}
+async function annotatedPdf(n, blob) {
+  const list = (n.boxes || []).filter(b => b.text.trim());
+  if (!list.length && !n.annotated) return null;                          // 한 번도 쓴 적 없으면 만들지 않음
+  if (!list.length) return blob;                                          // 모두 지웠으면 원본과 같게
+  if (!window.PDFLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', 'PDF 합치기 도구를 불러오지 못했습니다');
+  await document.fonts?.ready;
+  const doc = await PDFLib.PDFDocument.load(await blob.arrayBuffer());
+  const layer = document.createElement('div'); layer.className = 'tb-layer'; document.body.appendChild(layer);
+  try {
+    for (const b of list) {
+      const pg = (n.pages || []).find(p => p.id === b.pid); if (!pg || pg.src > S.pdfPages) continue;
+      const vp = (await S.pdf.getPage(pg.src)).getViewport({ scale: 1 });
+      layer.style.cssText = `position:fixed;left:-9999px;top:0;width:1000px;height:${1000 * vp.height / vp.width}px;--pw:1000px`;
+      const im = boxImage(b, layer), png = await doc.embedPng(im.cv.toDataURL('image/png'));
+      const [x, y] = vp.convertToPdfPoint(im.x * vp.width, (im.y + im.h) * vp.height);
+      doc.getPage(pg.src - 1).drawImage(png, { x, y, width: im.w * vp.width, height: im.h * vp.height, rotate: PDFLib.degrees(vp.rotation) });
+    }
+  } finally { layer.remove(); }
+  n.annotated = true;
+  return new Blob([await doc.save()], { type: 'application/pdf' });
+}
+async function tryAnnotated(n, pdf) {
+  if (!pdf || S.note !== n || !S.pdf) return null;
+  try { return await annotatedPdf(n, pdf); }
+  catch (e) { console.warn(e); n._warn = '텍스트 상자를 합친 PDF는 만들지 못했습니다 (상자 내용은 index.json·notes.html에 저장됨)'; return null; }
+}
+
+/* 예전 버전에서 넣은 빈 페이지 정리: 내용이 있으면 바로 앞 쪽으로 옮긴 뒤 없앰 */
+function dropBlanks(n) {
+  if (!n.pages?.some(p => p.blank)) return false;
+  const len = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.length; };
+  let kept = 0;
+  const real = n.pages.filter(p => !p.blank);
+  if (!real.length) { delete n.pages; return true; }
+  n.pages.forEach((p, i) => {
+    if (!p.blank) return;
+    const to = (n.pages.slice(0, i).reverse().find(q => !q.blank) || real[0]).id;
+    const html = n.notes[p.id], off = len(n.notes[to]);
+    if (html) { n.notes[to] = (n.notes[to] ? n.notes[to] + '<div><br></div>' : '') + html; delete n.notes[p.id]; kept++; }
+    n.segments.forEach(s => { if (s.pid === p.id) { s.pid = to; s.noteAt = (s.noteAt || 0) + off; kept++; } });
+    n.captions.forEach(c => { if (c.pid === p.id) { c.pid = to; kept++; } });
+    if (n.recording?.cur?.pid === p.id) n.recording.cur.pid = to;
+  });
+  n.pages = real;
+  if (kept) toast('예전 빈 페이지의 필기·녹음을 바로 앞 쪽으로 옮겼습니다');
+  return true;
+}
+
+/* =====================================================================
+   8. 페이지 이동 — 넘길 때마다 구간 표시를 새로 시작 (녹음은 계속)
    ===================================================================== */
 let navQueue = Promise.resolve();
 function goTo(target, opts) {                    // 빠른 연타에도 순서대로 처리
@@ -1191,11 +1973,12 @@ function goTo(target, opts) {                    // 빠른 연타에도 순서�
 async function _goTo(n, opts) {
   if (!S.pdf || n < 1 || n > S.numPages || n === S.page) return;
   stashNotes();
-  if (S.session) await closeSegment();            // 이전 페이지 녹음 마감
+  const cut = takeNow();
+  if (S.session) closeMarker(cut);                // 이전 페이지 구간 표시 마감 (녹음은 계속)
   S.page = n;
   showPageUI();
   if (S.view === 'scroll') { if (!opts.fromScroll) scrollToPage(n); } else render();
-  if (S.session) openSegment();                   // 새 페이지 녹음 즉시 시작
+  if (S.session) openMarker(cut);                 // 새 페이지 구간 표시를 같은 시각에 시작 → 구간 사이에 빈틈 없음
 }
 $('prevBtn').onclick = () => goTo(() => S.page - 1);
 $('nextBtn').onclick = () => goTo(() => S.page + 1);
@@ -1228,7 +2011,7 @@ function jumpInput(host) {
 $('pageNo').onclick = () => jumpInput($('pageNo'));
 $('pageNo').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpInput($('pageNo')); } };
 
-/* 현재 쪽 기준 앞뒤 6쪽씩만 표시 (사이사이 ＋ 로 빈 페이지 추가) */
+/* 현재 쪽 기준 앞뒤 6쪽씩만 표시 */
 function renderStrip() {
   const st = $('strip'); st.innerHTML = '';
   if (!S.pdf || !S.note) return;
@@ -1237,10 +2020,7 @@ function renderStrip() {
     const el = document.createElement('button'); el.className = cls; el.textContent = txt; el.onclick = fn;
     el.setAttribute('aria-label', label); el.title = label; return el;
   };
-  const mkIns = after => mkBtn('ins', '+', () => insertBlank(after),
-    after === 0 ? '맨 앞에 빈 페이지 추가' : `${after}쪽 뒤에 빈 페이지 추가`);
   if (a > 1) st.appendChild(mkBtn('chip nav', '«', () => goTo(1), '첫 쪽으로'));
-  st.appendChild(mkIns(a - 1));
   for (let i = a; i <= b; i++) {
     const pg = pgs()[i - 1];
     let el;
@@ -1250,65 +2030,14 @@ function renderStrip() {
       el.onclick = () => jumpInput(el);
       el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpInput(el); } };
     } else {
-      el = mkBtn('chip', i, () => goTo(i), `${i}쪽으로 이동${pg.blank ? ' (빈 페이지)' : ''}`);
+      el = mkBtn('chip', i, () => goTo(i), `${i}쪽으로 이동`);
     }
     el.dataset.has = S.note.segments.some(s => s.pid === pg.id) ? '1' : '0';
-    el.dataset.blank = pg.blank ? '1' : '0';
-    st.appendChild(el); st.appendChild(mkIns(i));
+    st.appendChild(el);
   }
   if (b < S.numPages) st.appendChild(mkBtn('chip nav', '»', () => goTo(S.numPages), '끝 쪽으로'));
 }
 function refreshStrip() { renderStrip(); }
-
-/* ── 빈 페이지: 페이지 사이 어디든 끼워 넣기 ───────────────── */
-async function insertBlank(afterPos) {
-  if (!S.pdf) return;
-  afterPos = Math.min(Math.max(afterPos, 0), S.numPages);
-  stashNotes();
-  const curId = pidAt();
-  S.note.pages.splice(afterPos, 0, { id: 'b' + uid(), blank: true });
-  S.numPages = S.note.pages.length;
-  S.page = posOf(curId);                          // 보던 쪽은 그대로 유지
-  touch();
-  showPageUI();
-  if (S.view === 'scroll') { buildScroll(); scrollToPage(S.page); } else render();
-  toast(`${afterPos + 1}쪽에 빈 페이지를 넣었습니다`);
-  goTo(afterPos + 1);                             // 바로 필기할 수 있게 새 쪽으로 이동
-}
-async function deleteBlank() {
-  const pg = pgs()[S.page - 1];
-  if (!pg?.blank) return;
-  if (S.note.segments.some(s => s.pid === pg.id)) return toast('이 빈 페이지에 녹음이 있습니다. 녹음 구간을 먼저 지워 주세요.');
-  const hasText = !!(S.note.notes[pg.id] || S.note.captions.some(c => c.pid === pg.id));
-  if (hasText && !confirm('이 빈 페이지의 필기·자막도 함께 지워집니다. 삭제할까요?')) return;
-  if (S.session) await closeSegment();
-  delete S.note.notes[pg.id];
-  S.note.captions = S.note.captions.filter(c => c.pid !== pg.id);
-  S.note.pages.splice(S.page - 1, 1);
-  S.numPages = S.note.pages.length;
-  S.page = Math.min(S.page, S.numPages);
-  touch(); showPageUI();
-  if (S.view === 'scroll') { buildScroll(); scrollToPage(S.page); } else render();
-  if (S.session) openSegment();
-}
-
-$('blankBtn').onclick = e => { e.stopPropagation(); $('blankMenu').hidden = !$('blankMenu').hidden; };
-document.addEventListener('click', () => { $('blankMenu').hidden = true; });
-$('blankMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
-  $('blankMenu').hidden = true;
-  const k = b.dataset.blank;
-  if (k === 'before') insertBlank(S.page - 1);
-  else if (k === 'after') insertBlank(S.page);
-  else if (k === 'del') deleteBlank();
-  else {
-    const v = prompt(`몇 쪽 뒤에 빈 페이지를 넣을까요? (0 = 맨 앞, 1~${S.numPages})`, String(S.page));
-    if (v === null) return;
-    const n = parseInt(v, 10);
-    if (Number.isNaN(n) || n < 0 || n > S.numPages) return toast(`0~${S.numPages} 사이의 숫자를 입력해 주세요`);
-    insertBlank(n);
-  }
-});
-
 
 /* =====================================================================
    8-1. 접히는 상단·하단, 끌어서 조절하는 경계선
@@ -1322,7 +2051,7 @@ function applyLayout() {
   st.setProperty('--rech', layout.rech + 'px');   st.setProperty('--caph', layout.caph + 'px');
 }
 function setTopFold(fold) {
-  $('edTop').classList.toggle('folded', fold);
+  $('edTop').classList.toggle('folded', fold);   // 래퍼(.edtop)에 붙임
   $('topFold').textContent = fold ? '⌄' : '⌃';
   $('topFold').setAttribute('aria-expanded', String(!fold));
   relayoutSoon();
@@ -1348,7 +2077,7 @@ $('notes').addEventListener('focusin', () => {
 
 function initSplitters() {
   const drag = (el, axis, key, sign, min, max) => el.addEventListener('pointerdown', e => {
-    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag'); document.body.classList.add('resizing');
     const start = axis === 'x' ? e.clientX : e.clientY, base = layout[key];
     const mv = ev => {
       const d = (axis === 'x' ? ev.clientX : ev.clientY) - start;
@@ -1356,7 +2085,7 @@ function initSplitters() {
       applyLayout();
     };
     const up = () => {
-      el.classList.remove('drag');
+      el.classList.remove('drag'); document.body.classList.remove('resizing');
       el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up);
       idb.put('kv', { ...layout }, 'layout');
     };
@@ -1366,124 +2095,6 @@ function initSplitters() {
   drag($('splitL'), 'x', 'segw', +1, 140, () => 380);
   drag($('splitB'), 'y', 'rech', -1, 140, () => innerHeight * .75);
   drag($('splitC'), 'y', 'caph', -1, 70, () => 320);
-}
-
-/* =====================================================================
-   9. 녹음 — 즉시 시작, 짧으면 취소 또는 이전 페이지에 이어 붙임
-   ===================================================================== */
-$('recBtn').onclick = async () => {
-  if (S.session) return stopSession();
-  if (!S.pdf) return;
-  try { S.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { return toast('마이크 권한이 필요합니다. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 허용해 주세요.'); }
-  S.session = true; S.lastKept = null;
-  $('recBtn').textContent = '■ 종료'; $('recBtn').classList.add('live');
-  setTopFold(true); setRecOpen(false);            // 녹음 중에는 위·아래를 접어 둠
-  openSegment();
-};
-
-function openSegment() {
-  if (!S.session || !S.stream) return;
-  const rec = new MediaRecorder(S.stream);
-  const chunks = [];
-  const info = { pid: pidAt(), segId: uid(), start: Date.now(), end: 0, noteAt: textLength(), locked: false };
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.onstop = () => finalize(info, new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-  rec.start();
-  S.rec = rec; S.recInfo = info;
-
-  clearInterval(S.tick);
-  const update = () => {
-    const sec = Math.floor((Date.now() - info.start) / 1000);
-    const el = $('recState'); el.className = 'rec-state live';
-    el.textContent = `${posOf(info.pid)}쪽 · 녹음 중 (${sec}초)`;
-    renderRecLine();
-  };
-  update(); S.tick = setInterval(update, 250);
-}
-
-function closeSegment() {
-  return new Promise(res => {
-    clearInterval(S.tick);
-    const rec = S.rec;
-    if (!rec || rec.state === 'inactive') return res();
-    S.recInfo.end = Date.now();
-    rec.addEventListener('stop', () => res(), { once: true });   // finalize 다음에 실행됨
-    rec.stop();
-    S.rec = null;
-  });
-}
-
-async function finalize(info, blob) {
-  const note = S.note;
-  if (!note || !blob.size) return;
-  const ms = (info.end || Date.now()) - info.start;
-  const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
-  const part = { id: uid(), durationMs: ms, startedAt: info.start, mime: blob.type, file: '' };
-  const short = settings.cancelOn && ms < settings.cancelSec * 1000;
-  const secTxt = (ms / 1000).toFixed(1);
-  const where = posOf(info.pid, note);
-
-  if (short && !(settings.mergeOn && S.lastKept)) {
-    $('recSub').textContent = `${where}쪽 ${secTxt}초 녹음은 기준(${settings.cancelSec}초)보다 짧아 지웠습니다`;
-    return;
-  }
-  await idb.put('blobs', blob, part.id);
-
-  if (short) {                                  // 직전 페이지 녹음 뒤에 이어 붙이기
-    const target = S.lastKept;
-    const prevFull = segFull(target);
-    part.file = `p${posOf(target.pid, note)}_${target.id}_${target.parts.length + 1}.${ext}`;
-    target.parts.push(part);
-    if (target.trimB != null && target.trimB >= prevFull) target.trimB = null;   // 끝을 자르지 않았다면 새 조각도 포함
-    note.captions.forEach(c => { if (c.segId === info.segId) { c.segId = target.id; c.offsetMs += prevFull; } });
-    $('recSub').textContent = `${where}쪽 ${secTxt}초 녹음을 ${posOf(target.pid, note)}쪽 녹음 뒤에 이어 붙였습니다`;
-  } else {
-    const seg = { id: info.segId, pid: info.pid, startedAt: info.start, noteAt: info.noteAt, parts: [part], label: '', trimA: 0, trimB: null };
-    part.file = `p${where}_${seg.id}_1.${ext}`;
-    note.segments.push(seg);
-    S.lastKept = seg;
-    $('recSub').textContent = `${where}쪽 녹음 ${mmss(ms)} 저장됨`;
-  }
-  touch(); renderStrip(); refreshSegments();
-}
-
-async function stopSession() {
-  await closeSegment();
-  S.session = false;
-  S.stream?.getTracks().forEach(t => t.stop());
-  S.stream = null; S.recInfo = null;
-  setRecIdle();
-  refreshSegments();
-}
-function setRecIdle() {
-  const el = $('recState'); el.className = 'rec-state';
-  el.textContent = '녹음이 꺼져 있습니다';
-  $('recBtn').textContent = '● 녹음'; $('recBtn').classList.remove('live');
-  renderRecLine();
-}
-addEventListener('beforeunload', e => { if (S.session) { e.preventDefault(); e.returnValue = ''; } });
-
-/* 접힌 한 줄: 몇 번째 구간인지 · 녹음 여부 · 시간 */
-function renderRecLine() {
-  const el = $('recLine'), segs = S.note ? sortedSegs() : [];
-  let txt;
-  if (S.session && S.recInfo) {
-    const sec = Math.floor((Date.now() - S.recInfo.start) / 1000);
-    txt = `● 녹음 중 · ${posOf(S.recInfo.pid)}쪽 · ${mmss(sec * 1000)}`;
-  } else {
-    const i = segs.findIndex(s => s.id === S.selSeg);
-    if (i >= 0) {
-      const [a, b] = segWin(segs[i]);
-      txt = `구간 ${i + 1}/${segs.length} · ${mmss(b - a)}`;
-      el.textContent = txt; el.title = `${txt} (원본 ${mmss(segFull(segs[i]))} 중 ${mmss(a)}~${mmss(b)})`;
-      el.classList.toggle('live', false); return;
-    }
-    else if (segs.length) txt = `녹음 꺼짐 · 구간 ${segs.length}개 · ${mmss(segs.reduce((x, s) => x + effDur(s), 0))}`;
-    else txt = '녹음 꺼짐';
-  }
-  el.textContent = txt; el.title = txt;
-  el.classList.toggle('live', !!S.session);
 }
 
 /* =====================================================================
@@ -1531,7 +2142,7 @@ function startCaps() {
     let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i], txt = res[0].transcript;
-      if (!cap.pid) { cap.pid = pidAt(); cap.t0 = Date.now(); }       // 말하기 시작한 쪽
+      if (!cap.pid) { cap.pid = pidAt(); cap.t0 = performance.now(); }       // 말하기 시작한 쪽
       if (res.isFinal) { commitCap(txt.trim(), cap.pid, cap.t0); cap.pid = null; }
       else interim += txt;
     }
@@ -1561,15 +2172,15 @@ function stopCaps() {
   cap.r = null; showLive('');
 }
 
-function commitCap(text, pid, t0) {
+function commitCap(text, pid, t0p) {
   if (!text) return;
   showLive(text, false);
   if (!cap.save || !S.note || !pid) return;
-  const info = S.recInfo;
-  const linked = S.session && info && info.pid === pid && t0 >= info.start;
+  const linked = S.session && S.take;                       // 녹음 중이면 전체 녹음 위의 시간과 연결
   S.note.captions.push({
-    id: uid(), pid, at: t0, text, lang: cap.lang,
-    segId: linked ? info.segId : null, offsetMs: linked ? t0 - info.start : 0
+    id: uid(), pid, at: Date.now(), text, lang: cap.lang,
+    takeId: linked ? S.take.id : null,
+    takeMs: linked ? Math.max(0, Math.round(t0p - S.take.t0 - 700)) : 0     // 말하기 시작 직전부터 재생되도록 0.7초 앞당김
   });
   touch();
   if (pid === pidAt()) renderCaps();
@@ -1597,10 +2208,10 @@ function renderCaps() {
   if (!list.length) { ul.innerHTML = '<li class="cap-none">이 쪽에 저장된 자막이 없습니다.</li>'; return; }
   for (const c of list) {
     const li = document.createElement('li');
-    const seg = c.segId && S.note.segments.find(s => s.id === c.segId);
-    const t = document.createElement(seg ? 'button' : 'span');
-    t.className = 'ct'; t.textContent = seg ? mmss(c.offsetMs) : clock(c.at).replace(/:\d\d$/, '');
-    if (seg) { t.title = '이 문장이 말해진 시점부터 재생'; t.onclick = () => playSeg(seg, c.offsetMs); }
+    const linked = !!(c.takeId && S.note.takes.some(k => k.id === c.takeId));
+    const t = document.createElement(linked ? 'button' : 'span');
+    t.className = 'ct'; t.textContent = linked ? mmss(c.takeMs) : clock(c.at).replace(/:\d\d$/, '');
+    if (linked) { t.title = '이 문장이 말해진 시점부터 재생'; t.onclick = () => playCaption(c); }
     const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = c.text;
     const x = document.createElement('button'); x.className = 'cx'; x.textContent = '×'; x.setAttribute('aria-label', '이 자막 지우기');
     x.onclick = () => { S.note.captions = S.note.captions.filter(k => k !== c); touch(); renderCaps(); };
@@ -1616,20 +2227,401 @@ $('capClear').onclick = () => {
 
 
 /* =====================================================================
-   10. 녹음 구간 — 목록 · 타임라인 · 재생 · 사후 수정(자르기·이름·삭제)
-       자르기는 원본을 건드리지 않습니다. 구간마다 "시작·끝 지점"만 기록하고,
-       재생·저장 색인(index.json)에 그 지점이 반영됩니다. 언제든 다시 늘릴 수 있습니다.
+   9-2. AI 자막 — 녹음을 글로 바꿔 각 쪽에 자동으로 넣기
+        · 음성 인식 모델(Whisper)을 브라우저 안에서 직접 실행 → 서버·요금·API 키 없음, 녹음이 밖으로 나가지 않음
+        · 모델은 처음 한 번만 내려받고 브라우저에 보관
+        · 조용한 지점에서 30초 이내로 잘라 차례로 인식하고, 끝난 만큼 바로 저장 → 중간에 나가도 이어서 진행
    ===================================================================== */
-const sortedSegs = () => (S.note ? [...S.note.segments].sort((a, b) => a.startedAt - b.startedAt) : []);
-const segFull = s => s.parts.reduce((a, p) => a + p.durationMs, 0);
-function segWin(s) {
-  const full = segFull(s);
-  const a = Math.min(Math.max(s.trimA || 0, 0), Math.max(full - 300, 0));
-  const b = Math.min(Math.max(s.trimB ?? full, a + 300), full);
-  return [a, Math.max(b, a)];
+const AI_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
+const AI_MODELS = {
+  base:  { id: 'onnx-community/whisper-base',  name: '빠름', mb: { wasm: 77,  webgpu: 136 } },
+  small: { id: 'onnx-community/whisper-small', name: '정확', mb: { wasm: 249, webgpu: 510 } }
+};
+const ai = { auto: true, agreed: {}, model: 'base', lang: 'ko', dev: 'wasm', w: null, ready: '', seq: 0, wait: new Map(), job: null, msg: '', pct: 0 };
+
+const AI_WORKER = `
+let asr = null;
+onmessage = async ({ data: m }) => {
+  try {
+    if (m.type === 'load') {
+      const { pipeline, env } = await import(m.lib);
+      env.allowLocalModels = false;
+      if (asr) { await asr.dispose(); asr = null; }
+      const files = {};
+      asr = await pipeline('automatic-speech-recognition', m.model, {
+        device: m.dev, dtype: m.dev === 'webgpu' ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
+        progress_callback: p => { if (p.status === 'progress') { files[p.file] = p.loaded || 0; postMessage({ type: 'dl', bytes: Object.values(files).reduce((a, b) => a + b, 0) }); } }
+      });
+      postMessage({ id: m.id, ok: true });
+    } else {
+      const r = await asr(m.pcm, { language: m.lang, task: 'transcribe', return_timestamps: true });
+      postMessage({ id: m.id, ok: true, chunks: r.chunks || [{ text: r.text, timestamp: [0, null] }] });
+    }
+  } catch (e) { postMessage({ id: m.id, ok: false, error: String(e && e.message || e) }); }
+};`;
+function aiCall(msg, transfer = []) {
+  if (!ai.w) {
+    ai.w = new Worker(URL.createObjectURL(new Blob([AI_WORKER], { type: 'text/javascript' })), { type: 'module' });
+    ai.w.onmessage = ({ data: d }) => {
+      if (d.type === 'dl') { const mb = AI_MODELS[ai.model].mb[ai.dev], got = d.bytes / 1048576; return aiShow(`AI 모델 내려받는 중 ${Math.round(got)} / 약 ${mb}MB (처음 한 번만)`, Math.min(99, got / mb * 100)); }
+      const p = ai.wait.get(d.id); ai.wait.delete(d.id);
+      if (p) d.ok ? p.res(d) : p.rej(new Error(d.error));
+    };
+    ai.w.onerror = e => { const er = new Error(e.message || 'AI 작업이 중단되었습니다'); ai.wait.forEach(p => p.rej(er)); ai.wait.clear(); aiReset(); };
+  }
+  return new Promise((res, rej) => { const id = ++ai.seq; ai.wait.set(id, { res, rej }); ai.w.postMessage({ ...msg, id }, transfer); });
 }
-const effDur = s => { const [a, b] = segWin(s); return b - a; };
+function aiReset() { ai.w?.terminate(); ai.w = null; ai.ready = ''; ai.wait.forEach(p => p.rej(new Error('stopped'))); ai.wait.clear(); }
+async function aiLoad() {
+  const key = () => ai.model + ':' + ai.dev;
+  if (ai.ready === key()) return;
+  aiShow('AI 모델 준비 중…', 0);
+  const load = () => aiCall({ type: 'load', lib: AI_LIB, model: AI_MODELS[ai.model].id, dev: ai.dev });
+  try { await load(); }
+  catch (e) {
+    if (ai.dev !== 'webgpu' || e.message === 'stopped') throw e;
+    aiReset(); ai.dev = 'wasm'; syncAiUI(); await load();                 // 그래픽 가속이 안 되면 일반 방식으로
+  }
+  ai.ready = key();
+}
+
+/* 녹음 파일 → 16kHz 한 채널 소리 (Whisper 입력 형식) */
+async function toPcm(blob) {
+  const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
+  const x = buf.getChannelData(0);
+  if (buf.numberOfChannels > 1) { const y = buf.getChannelData(1); for (let i = 0; i < x.length; i++) x[i] = (x[i] + y[i]) / 2; }
+  return x;
+}
+const AI_SR = 16000, AI_FR = 1600;                                       // 0.1초 단위로 소리 크기를 봄
+function loud(pcm, s, e) { let m = 0; for (let i = s; i < e; i += AI_FR) { let q = 0; const z = Math.min(i + AI_FR, e); for (let k = i; k < z; k++) q += pcm[k] * pcm[k]; m = Math.max(m, Math.sqrt(q / Math.max(1, z - i))); } return m; }
+function nextCut(pcm, s) {                                               // 28초 안에서 가장 조용한 지점에서 자름 (말 중간을 끊지 않게)
+  if (pcm.length - s <= 29 * AI_SR) return pcm.length;
+  let best = s + 28 * AI_SR, low = Infinity;
+  for (let i = s + 14 * AI_SR; i < s + 28 * AI_SR; i += AI_FR) { const v = loud(pcm, i, i + 3 * AI_FR); if (v <= low) { low = v; best = i + 1.5 * AI_FR; } }
+  return best;
+}
+
+/* 녹음 시각 → 그때 보던 쪽 */
+function pidForTime(n, takeId, ms) {
+  let best = null, dist = 3000;
+  for (const s of n.segments) {
+    if (s.takeId !== takeId) continue;
+    const d = ms < s.a ? s.a - ms : ms > s.b ? ms - s.b : 0;
+    if (d < dist) { dist = d; best = s.pid; }
+  }
+  return best;                                                           // 지운 구간의 소리는 자막으로 만들지 않음
+}
+function remapAiCaps(takeId) {                                           // 구간 경계를 옮기면 자막도 맞는 쪽으로 이동
+  S.note.captions.forEach(c => { if (c.ai && c.takeId === takeId) c.pid = pidForTime(S.note, takeId, (c.takeMs + c.endMs) / 2) || c.pid; });
+}
+const AI_GHOST = /^(시청해 ?주셔서 감사합니다|구독과 좋아요|한글자막 by|MBC 뉴스|Thanks? (you )?for watching)/i;   // 무음에서 모델이 지어내는 문구
+
+async function aiTranscribe(note, takes) {
+  if (ai.job || !takes.length) return;
+  const job = ai.job = { note, stop: false };
+  syncAiUI();
+  const halt = () => { if (job.stop) throw new Error('stopped'); };
+  let made = 0;
+  try {
+    await aiLoad(); halt();
+    for (const t of takes) {
+      const blob = await idb.get('blobs', t.id); if (!blob) { delete t.ai; continue; }
+      aiShow('녹음 읽는 중…', 0);
+      let pcm;
+      try { pcm = await toPcm(blob); } catch { delete t.ai; throw new Error('녹음 파일을 읽지 못했습니다'); }
+      halt();
+      t.ai = { done: t.ai?.fin ? 0 : t.ai?.done || 0 };
+      let s = Math.min(Math.round(t.ai.done * AI_SR / 1000), pcm.length), rep = '', repN = 0;
+      while (s < pcm.length) {
+        while (S.session && !job.stop) { aiShow('녹음이 끝나면 이어서 진행합니다', s / pcm.length * 100); await new Promise(r => setTimeout(r, 700)); }
+        halt();
+        aiShow(`녹음을 자막으로 바꾸는 중 ${mmss(s / 16)} / ${mmss(pcm.length / 16)}`, s / pcm.length * 100);
+        const e = nextCut(pcm, s), t0 = s / 16, t1 = e / 16, got = [];
+        if (e - s > AI_SR * .3 && loud(pcm, s, e) > .004) {
+          const cut = pcm.slice(s, e);
+          let r;
+          try { r = await aiCall({ type: 'run', pcm: cut, lang: ai.lang }, [cut.buffer]); }
+          catch (er) {
+            if (ai.dev !== 'webgpu' || job.stop) throw er;
+            aiReset(); ai.dev = 'wasm'; syncAiUI(); await aiLoad(); halt(); continue;       // 가속 오류 → 일반 방식으로 같은 부분 다시
+          }
+          halt();
+          for (const c of r.chunks) {
+            const text = c.text.trim(), a = Math.min(t0 + (c.timestamp[0] || 0) * 1000, t1), b = Math.max(a, Math.min(t0 + (c.timestamp[1] ?? 1e9) * 1000, t1));
+            if (!text || AI_GHOST.test(text) || loud(pcm, Math.round(a * 16), Math.max(Math.round(b * 16), Math.round(a * 16) + AI_FR)) < .004) continue;
+            repN = text === rep ? repN + 1 : 0; rep = text; if (repN >= 2) continue;        // 같은 말 무한 반복 방지
+            const pid = pidForTime(note, t.id, (a + b) / 2); if (!pid) continue;
+            got.push({ id: uid(), pid, at: Math.round(t.startedAt + a), text, lang: ai.lang === 'ko' ? 'ko-KR' : 'en-US', takeId: t.id, takeMs: Math.round(a), endMs: Math.round(b), ai: true });
+          }
+        }
+        /* 같은 시간대의 예전 자막(실시간 자막 포함)은 새 결과로 바꿔 넣음 */
+        note.captions = note.captions.filter(c => !(c.takeId === t.id && c.takeMs >= t0 - 1 && c.takeMs < t1 - 1)).concat(got);
+        made += got.length; s = e; t.ai.done = Math.round(s / 16);
+        touch(); renderCaps();
+      }
+      t.ai = { done: t.durationMs, fin: true }; touch();
+    }
+    toast(made ? `AI 자막 ${made}줄을 각 쪽에 넣었습니다` : '녹음에서 알아들을 수 있는 말소리를 찾지 못했습니다');
+    ai.msg = '';
+  } catch (e) {
+    if (!job.stop) {
+      console.error(e);
+      const net = /fetch|network|import|load/i.test(e.message);
+      if (!net) takes.forEach(t => { if (t.ai && !t.ai.fin) t.ai.hold = true; });      // 노트를 열 때마다 같은 오류가 반복되지 않게
+      touch();
+      ai.msg = net ? 'AI 모델을 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.' : `AI 자막 오류: ${e.message}`;
+      toast(ai.msg); aiReset();
+    }
+  }
+  if (ai.job === job || !ai.job) { ai.job = null; syncAiUI(); renderRecLine(); }
+}
+function aiStop() {                                                      // 지금까지 만든 자막은 남고, 다음에 이어서 진행
+  if (!ai.job) return;
+  ai.job.stop = true; ai.job = null; ai.msg = '';
+  aiReset(); syncAiUI(); renderRecLine();                                                           // 계산 중이던 부분을 즉시 중단 (모델은 브라우저에 보관돼 있음)
+}
+function aiAgree() {
+  if (ai.agreed[ai.model]) return true;
+  const m = AI_MODELS[ai.model];
+  if (!confirm(`녹음을 자막으로 바꾸는 AI 모델(${m.name}, 약 ${m.mb[ai.dev]}MB)을 처음 한 번 내려받습니다.\n녹음은 이 컴퓨터 안에서만 처리됩니다. 진행할까요?`)) return false;
+  ai.agreed[ai.model] = true; saveAiPrefs(); return true;
+}
+const aiTodo = n => n.takes.filter(t => !t.ai?.fin);
+function aiAuto(quiet) {                                                 // 녹음이 끝난 직후
+  const n = S.note; if (!n || !ai.auto) return;
+  const t = n.takes[n.takes.length - 1]; if (!t || t.ai) return;
+  if (quiet) { if (ai.agreed[ai.model]) t.ai = { done: 0 }; return; }
+  if (!aiAgree()) { ai.auto = false; saveAiPrefs(); syncAiUI(); toast('자동 자막을 껐습니다. 녹음 패널에서 언제든 켤 수 있습니다.'); return; }
+  t.ai = { done: 0 }; touch();
+  aiResume();
+}
+function aiResume() {                                                    // 하다 만 녹음 이어서
+  const n = S.note; if (!n || !S.pdf || ai.job || S.session || !ai.agreed[ai.model]) return;
+  aiTranscribe(n, n.takes.filter(t => t.ai && !t.ai.fin && !t.ai.hold));
+}
+function aiShow(msg, pct) { ai.msg = msg; ai.pct = pct; $('aiStat').textContent = msg; $('aiBar').style.width = pct + '%'; renderRecLine(); }
+function saveAiPrefs() { idb.put('kv', { auto: ai.auto, agreed: ai.agreed, model: ai.model, lang: ai.lang }, 'ai'); }
+function syncAiUI() {
+  const n = S.note, on = !!ai.job, has = !!n?.takes.length;
+  $('aiAuto').setAttribute('aria-pressed', ai.auto); $('aiAuto').textContent = ai.auto ? '녹음 끝나면 자동: 켜짐' : '녹음 끝나면 자동: 꺼짐';
+  document.querySelectorAll('[data-aimodel]').forEach(b => { const m = AI_MODELS[b.dataset.aimodel]; b.textContent = `${m.name} (${m.mb[ai.dev]}MB)`; b.setAttribute('aria-pressed', b.dataset.aimodel === ai.model); b.disabled = on; });
+  document.querySelectorAll('[data-ailang]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.ailang === ai.lang); b.disabled = on; });
+  $('aiGo').textContent = on ? '중지' : has && !aiTodo(n).length ? '자막 다시 만들기' : '녹음을 자막으로 만들기';
+  $('aiGo').disabled = !on && (!has || S.session);
+  $('aiProg').hidden = !on; if (!on) $('aiStat').textContent = ai.msg || (has ? '' : '녹음하면 쪽마다 자막이 들어갑니다');
+}
+$('aiAuto').onclick = () => { ai.auto = !ai.auto; saveAiPrefs(); syncAiUI(); };
+document.querySelectorAll('[data-aimodel]').forEach(b => b.onclick = () => { ai.model = b.dataset.aimodel; saveAiPrefs(); syncAiUI(); });
+document.querySelectorAll('[data-ailang]').forEach(b => b.onclick = () => { ai.lang = b.dataset.ailang; saveAiPrefs(); syncAiUI(); });
+$('aiGo').onclick = () => {
+  if (ai.job) return aiStop();
+  const n = S.note; if (!n?.takes.length) return;
+  let list = aiTodo(n);
+  if (!list.length) { if (!confirm('이미 만든 자막을 지금 고른 정확도·언어로 다시 만들까요?')) return; list = n.takes; }
+  if (aiAgree()) aiTranscribe(n, list);
+};
+async function initAi() {
+  try { if (await navigator.gpu?.requestAdapter()) ai.dev = 'webgpu'; } catch {}
+  const p = await idb.get('kv', 'ai');
+  if (p) Object.assign(ai, p); else { ai.model = ai.dev === 'webgpu' ? 'small' : 'base'; ai.lang = cap.lang === 'en-US' ? 'en' : 'ko'; }
+  syncAiUI();
+}
+
+/* =====================================================================
+   9. 녹음 — 세션 전체를 파일 하나로 저장하고, 페이지마다 "구간 표시(마커)"만 남깁니다
+      · 페이지를 넘겨도 녹음은 끊기지 않습니다 (넘기는 순간의 소리도 빠지지 않음)
+      · 구간 = 전체 녹음 위의 [시작, 끝] 표시 → 나중에 앞뒤로 자유롭게 늘이거나 줄일 수 있음
+      · 5초마다 녹음 조각을 브라우저에 보관하므로, 창이 닫혀도 다음에 열 때 복구됩니다
+   ===================================================================== */
+const CHUNK_MS = 5000;
+const takeNow = () => S.take ? performance.now() - S.take.t0 : 0;
+const stamp = t => { const d = new Date(t); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; };
+const extOf = mime => /mp4/.test(mime) ? 'm4a' : /ogg/.test(mime) ? 'ogg' : 'webm';
+
+$('recBtn').onclick = async () => {
+  if (S.session) return stopSession();
+  if (!S.pdf) return;
+  if (S.note.recording) await recoverRecording(S.note);        // 중단됐던 녹음이 남아 있으면 먼저 복구
+  try { S.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return toast('마이크 권한이 필요합니다. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 허용해 주세요.'); }
+  startSession();
+  setTopFold(true); setRecOpen(false);                          // 녹음 중에는 위·아래를 접어 둠
+};
+
+function startSession() {
+  const note = S.note, rec = new MediaRecorder(S.stream);
+  const run = { id: uid(), startedAt: Date.now(), mime: rec.mimeType || 'audio/webm',
+                t0: performance.now(), chunks: [], n: 0, endMs: 0, stopP: null };
+  S.take = run; S.rec = rec; S.session = true; S.lastKept = null; S.carry = null; syncAiUI();
+  rec.ondataavailable = e => {
+    if (!e.data.size) return;
+    run.chunks.push(e.data);
+    idb.put('blobs', e.data, `chunk:${run.id}:${run.n++}`);     // 조각 보관 (복구용)
+    syncRecording();
+  };
+  rec.onstop = () => { run.stopP = finishTake(run, note); };
+  note.recording = { takeId: run.id, startedAt: run.startedAt, mime: run.mime, chunks: 0, lastMs: 0, cur: null };
+  rec.start(CHUNK_MS);
+  $('recBtn').textContent = '■ 종료'; $('recBtn').classList.add('live');
+  openMarker();
+  clearInterval(S.tick); S.tick = setInterval(tickRec, 250);
+}
+
+/* 복구용 상태 기록: 몇 조각이 쌓였는지, 지금 열려 있는 구간 표시는 무엇인지 */
+function syncRecording() {
+  const r = S.note?.recording; if (!r || !S.take) return;
+  r.chunks = S.take.n; r.lastMs = Math.round(takeNow());
+  const m = S.recInfo;
+  r.cur = m ? { pid: m.pid, segId: m.segId, a: m.a, t: m.t, noteAt: m.noteAt } : null;
+  touch();
+}
+
+/* 페이지에 들어설 때: 구간 표시 시작 (녹음은 그대로 이어짐) */
+function openMarker(at) {
+  if (!S.session) return;
+  const t = Math.round(at ?? takeNow());
+  S.recInfo = { pid: pidAt(), segId: uid(), a: S.carry ?? t, t, noteAt: textLength(), locked: false };   // a = 구간 시작(앞의 짧은 조각 포함), t = 이 쪽에 들어온 시각
+  S.carry = null;
+  syncRecording(); tickRec();
+}
+/* 페이지를 떠날 때: 구간 표시 마감 → 구간으로 만들지, 취소할지, 이전 구간에 붙일지 결정 */
+function closeMarker(endMs) {
+  const m = S.recInfo; S.recInfo = null;
+  if (!m) return;
+  const r = commitMarker(m, Math.round(endMs), S.take, S.note, S.lastKept);
+  if (r.seg) S.lastKept = r.seg;
+  else if (!r.changed) S.carry = m.a;                           // 짧은 조각은 다음 쪽 구간 앞에 포함 → 경계에 틈이 생기지 않음
+  if (r.msg) $('recSub').textContent = r.msg;
+  if (r.changed) { touch(); renderStrip(); refreshSegments(); }
+}
+function commitMarker(m, endMs, run, note, mergeTarget) {
+  const len = endMs - (m.t ?? m.a), where = posOf(m.pid, note);
+  if (len < 100) return {};
+  const short = settings.cancelOn && len < settings.cancelSec * 1000;
+  const secTxt = (len / 1000).toFixed(1);
+  if (short) {
+    if (settings.mergeOn && mergeTarget && mergeTarget.takeId === run.id) {
+      mergeTarget.b = endMs; mergeTarget.b0 = endMs;           // 소리는 이어져 있으니 이전 구간의 끝만 늘리면 됨
+      return { changed: true, msg: `${where}쪽 ${secTxt}초는 기준(${settings.cancelSec}초)보다 짧아 ${posOf(mergeTarget.pid, note)}쪽 구간 끝에 이어 붙였습니다` };
+    }
+    return { msg: `${where}쪽 ${secTxt}초는 기준(${settings.cancelSec}초)보다 짧아 다음 쪽 구간 앞에 붙입니다` };
+  }
+  const seg = { id: m.segId, pid: m.pid, takeId: run.id, a: m.a, b: endMs, a0: m.a, b0: endMs,
+                startedAt: run.startedAt + m.a, noteAt: m.noteAt, label: '' };
+  note.segments.push(seg);
+  return { seg, changed: true, msg: `${where}쪽 ${mmss(len)} 구간 저장됨` };
+}
+
+function tickRec() {
+  const m = S.recInfo; if (!m || !S.session) return;
+  const el = $('recState'); el.className = 'rec-state live';
+  el.textContent = `${posOf(m.pid)}쪽 · 녹음 중 (이 구간 ${mmss(takeNow() - m.t)} · 전체 ${mmss(takeNow())})`;
+  renderRecLine();
+}
+
+async function stopSession(leaving) {
+  if (!S.session) return;
+  const run = S.take, rec = S.rec;
+  run.endMs = Math.round(takeNow());
+  closeMarker(run.endMs);
+  S.session = false; S.rec = null; clearInterval(S.tick);
+  await new Promise(res => { rec.addEventListener('stop', res, { once: true }); try { rec.stop(); } catch { res(); } });
+  await run.stopP;                                              // 전체 녹음 파일 저장이 끝날 때까지
+  S.stream?.getTracks().forEach(t => t.stop());
+  S.stream = null; S.take = null; S.recInfo = null;
+  setRecIdle(); refreshSegments(); renderStrip(); syncAiUI();
+  aiAuto(leaving === true);                                     // 녹음이 끝나면 AI 자막 자동 시작
+}
+
+/* 녹음이 끝나면: 조각을 이어 붙여 "전체 녹음 파일" 하나로 저장 */
+async function finishTake(run, note) {
+  const blob = new Blob(run.chunks, { type: run.mime });
+  if (blob.size) {
+    await idb.put('blobs', blob, run.id);
+    note.takes.push({ id: run.id, startedAt: run.startedAt, durationMs: run.endMs, mime: run.mime,
+                      file: `take_${stamp(run.startedAt)}_${run.id}.${extOf(run.mime)}`, driveId: null });
+  } else {                                                      // 소리가 하나도 없으면 구간도 버림
+    note.segments = note.segments.filter(s => s.takeId !== run.id);
+  }
+  note.recording = null; note.updatedAt = Date.now();
+  for (let k = 0; k < run.n; k++) await idb.del('blobs', `chunk:${run.id}:${k}`);
+  await idb.put('notes', note);
+}
+
+/* 창이 닫히는 등으로 끝맺지 못한 녹음을 보관된 조각에서 복구 */
+async function recoverRecording(note) {
+  const r = note.recording; if (!r) return false;
+  const parts = [];
+  for (let k = 0; ; k++) { const c = await idb.get('blobs', `chunk:${r.takeId}:${k}`); if (!c) break; parts.push(c); }
+  const clean = async () => { for (let k = 0; k < parts.length + 1; k++) await idb.del('blobs', `chunk:${r.takeId}:${k}`); };
+  if (!parts.length) {
+    note.segments = note.segments.filter(s => s.takeId !== r.takeId);
+    note.recording = null; await idb.put('notes', note); return false;
+  }
+  const dur = Math.max(r.lastMs || 0, (parts.length - 1) * CHUNK_MS + 1000);
+  await idb.put('blobs', new Blob(parts, { type: r.mime }), r.takeId);
+  note.takes.push({ id: r.takeId, startedAt: r.startedAt, durationMs: dur, mime: r.mime,
+                    file: `take_${stamp(r.startedAt)}_${r.takeId}.${extOf(r.mime)}`, driveId: null });
+  if (r.cur && !note.segments.some(s => s.id === r.cur.segId))
+    commitMarker({ ...r.cur, locked: true }, dur, { id: r.takeId, startedAt: r.startedAt }, note, null);
+  note.segments = note.segments.filter(s => {
+    if (s.takeId !== r.takeId) return true;
+    s.b = Math.min(s.b, dur); s.b0 = Math.min(s.b0, dur);
+    return s.b - s.a >= 100;
+  });
+  note.recording = null; note.updatedAt = Date.now();
+  await clean(); await idb.put('notes', note);
+  if (S.note === note) { refreshSegments(); renderStrip(); }
+  toast(`중단됐던 녹음 ${mmss(dur)}를 복구했습니다`);
+  return true;
+}
+
+function setRecIdle() {
+  const el = $('recState'); el.className = 'rec-state';
+  el.textContent = '녹음이 꺼져 있습니다';
+  $('recBtn').textContent = '● 녹음'; $('recBtn').classList.remove('live');
+  renderRecLine();
+}
+addEventListener('beforeunload', e => { if (S.session) { e.preventDefault(); e.returnValue = ''; } });
+
+/* 접힌 한 줄: 몇 번째 구간인지 · 녹음 여부 · 시간 */
+function renderRecLine() {
+  const el = $('recLine'), segs = S.note ? sortedSegs() : [];
+  let txt, title = '';
+  if (S.session && S.recInfo) {
+    txt = `● 녹음 중 · ${posOf(S.recInfo.pid)}쪽 · ${mmss(takeNow())}`;
+  } else {
+    const i = segs.findIndex(s => s.id === S.selSeg);
+    if (i >= 0) {
+      const s = segs[i];
+      txt = `구간 ${i + 1}/${segs.length} · ${mmss(effDur(s))}`;
+      title = `${txt} (전체 녹음 ${mmss(s.a)}~${mmss(s.b)})`;
+    }
+    else if (segs.length) txt = `녹음 꺼짐 · 구간 ${segs.length}개 · ${mmss(segs.reduce((x, s) => x + effDur(s), 0))}`;
+    else txt = '녹음 꺼짐';
+  }
+  if (ai.job && !S.session) { txt = `AI 자막 만드는 중 ${Math.round(ai.pct)}%`; title = ai.msg; }
+  el.textContent = txt; el.title = title || txt;
+  el.classList.toggle('live', !!S.session);
+}
+
+
+/* =====================================================================
+   10. 녹음 구간 — 목록 · 타임라인 · 재생 · 사후 수정
+       구간은 "전체 녹음 파일 위의 시작·끝 표시"입니다.
+       그래서 타임라인에서 시작·끝 동그라미를 옆 구간 쪽으로 얼마든지 늘일 수 있고,
+       [원래대로]로 처음 잡힌 구간으로 되돌릴 수도 있습니다.
+   ===================================================================== */
+const takeById = id => {
+  const t = S.note?.takes.find(x => x.id === id);
+  if (t) return t;
+  if (S.take && S.take.id === id) return { id, startedAt: S.take.startedAt, durationMs: Math.round(takeNow()), mime: S.take.mime, live: true };
+  return null;
+};
+const sortedSegs = () => S.note ? [...S.note.segments].sort((x, y) => (x.startedAt - y.startedAt) || (x.a0 - y.a0)) : [];
+const effDur = s => Math.max(s.b - s.a, 0);
 const segName = (s, i) => s.label || `구간 ${i}`;
+const segChanged = s => s.a !== s.a0 || s.b !== s.b0;
 
 let playingId = null;
 
@@ -1653,8 +2645,7 @@ function refreshSegments() {
         <span class="seg-icon">${playingId === seg.id ? '■' : '▶'}</span>
         <b></b><span class="d">${mmss(effDur(seg))}</span>
         <span class="t">${clock(seg.startedAt)} 시작</span>
-        ${seg.parts.length > 1 ? `<span class="m">넘기던 중 녹음 ${seg.parts.length - 1}개 이어 붙음</span>` : ''}
-        ${effDur(seg) < segFull(seg) - 50 ? `<span class="m">잘라 낸 구간이 있습니다</span>` : ''}
+        ${segChanged(seg) ? `<span class="m">구간을 조정했습니다</span>` : ''}
       </button>
       <button class="seg-edit" aria-label="이름 바꾸기">✎</button>
       <button class="seg-del" aria-label="구간 삭제">×</button>`;
@@ -1665,20 +2656,27 @@ function refreshSegments() {
     ul.appendChild(li);
   });
 
-  /* 왼쪽: 전체 구간 (시간 순서, 누적 시간 범위) */
+  /* 왼쪽: 전체 구간 (전체 녹음 위의 시간 범위) */
   if (!segs.length) all.innerHTML = '<li class="sa-empty">아직 녹음이 없습니다.</li>';
-  let cum = 0;
+  const takeIds = [...new Set(segs.map(s => s.takeId))];
+  let lastTake = null;
   segs.forEach((seg, i) => {
-    const d = effDur(seg), li = document.createElement('li');
+    if (takeIds.length > 1 && seg.takeId !== lastTake) {
+      const t = takeById(seg.takeId), h = document.createElement('li');
+      h.className = 'sa-grp'; h.textContent = `녹음 ${takeIds.indexOf(seg.takeId) + 1}${t ? ' · ' + mmss(t.durationMs) : ''}`;
+      all.appendChild(h);
+    }
+    lastTake = seg.takeId;
+    const li = document.createElement('li');
     li.className = 'sa' + (seg.id === S.selSeg ? ' sel' : '') + (playingId === seg.id ? ' playing' : '');
-    li.innerHTML = `<button class="sa-main"><b></b><span>${mmss(cum)}~${mmss(cum + d)} · ${posOf(seg.pid)}쪽</span></button>
+    li.innerHTML = `<button class="sa-main"><b></b><span>${mmss(seg.a)}~${mmss(seg.b)} · ${posOf(seg.pid) || '?'}쪽</span></button>
       <button class="sa-btn" aria-label="이름 바꾸기">✎</button><button class="sa-btn" aria-label="구간 삭제">×</button>`;
     li.querySelector('b').textContent = segName(seg, i + 1);
     const [bMain, bEdit, bDel] = li.querySelectorAll('button');
     bMain.onclick = () => selectSeg(seg, true);
     bEdit.onclick = () => renameSeg(seg);
     bDel.onclick = () => deleteSegment(seg);
-    all.appendChild(li); cum += d;
+    all.appendChild(li);
   });
 
   renderTimeline(); renderRecLine(); renderStrip();
@@ -1686,7 +2684,7 @@ function refreshSegments() {
 
 function selectSeg(seg, go) {
   S.selSeg = seg.id;
-  refreshSegments();
+  refreshSegments(); if (tlSel) zoomSeg(seg);                   // 고른 구간이 녹음 바에 꽉 차게 확대
   if (go) jumpTo(seg);
 }
 async function jumpTo(seg) {
@@ -1701,148 +2699,247 @@ function renameSeg(seg) {
   if (v === null) return;
   seg.label = v.trim().slice(0, 40); touch(); refreshSegments();
 }
+async function dropTake(id) {
+  await idb.del('blobs', id);
+  if (takeUrls.has(id)) { URL.revokeObjectURL(takeUrls.get(id)); takeUrls.delete(id); }
+  if (player.dataset.take === id) { player.removeAttribute('src'); delete player.dataset.take; }
+  S.note.takes = S.note.takes.filter(t => t.id !== id);
+  S.note.captions.forEach(c => { if (c.takeId === id) { c.takeId = null; c.takeMs = 0; } });
+}
 async function deleteSegment(seg) {
-  if (!confirm('이 녹음 구간을 지울까요?')) return;
+  const lastOne = !S.note.segments.some(s => s !== seg && s.takeId === seg.takeId);
+  const msg = lastOne ? '이 구간을 지울까요? 이 녹음에 다른 구간이 없어 전체 녹음 파일도 함께 지워집니다.'
+                      : '이 구간을 지울까요? (같은 전체 녹음의 다른 구간은 그대로 남습니다)';
+  if (!confirm(msg)) return;
   if (playingId === seg.id) stopPlay(false);
-  for (const p of seg.parts) { await idb.del('blobs', p.id); bufCache.delete(p.id); }
   S.note.segments = S.note.segments.filter(s => s !== seg);
-  S.note.captions.forEach(c => { if (c.segId === seg.id) { c.segId = null; c.offsetMs = 0; } });
   if (S.lastKept === seg) S.lastKept = null;
   if (S.selSeg === seg.id) S.selSeg = null;
+  if (lastOne && !(S.take && S.take.id === seg.takeId)) await dropTake(seg.takeId);
   touch(); refreshSegments(); renderCaps();
 }
 
-/* ── 재생 엔진: 디코딩한 소리를 잘라 낸 구간만 이어서 재생 ─── */
-let ac = null, curSrc = null, fbAudio = null, playToken = 0, playInfo = null, raf = 0;
-const bufCache = new Map();
+/* ── 재생: 전체 녹음 파일에서 [시작, 끝] 만큼만 ───────────────── */
+const player = new Audio(); player.preload = 'auto';
+const takeUrls = new Map(), scanned = new Set();
+let playToken = 0, playInfo = null, playTimer = 0;
 
-async function getBuf(part) {
-  if (bufCache.has(part.id)) return bufCache.get(part.id);
-  const b = await idb.get('blobs', part.id);
-  if (!b) return null;
-  ac ||= new (window.AudioContext || window.webkitAudioContext)();
-  const buf = await ac.decodeAudioData(await b.arrayBuffer());
-  bufCache.set(part.id, buf);
-  return buf;
+const once = (el, ev, ms = 4000) => new Promise(res => {
+  let t; const f = () => { clearTimeout(t); el.removeEventListener(ev, f); res(true); };
+  el.addEventListener(ev, f); t = setTimeout(() => { el.removeEventListener(ev, f); res(false); }, ms);
+});
+async function takeUrl(take) {
+  if (!takeUrls.has(take.id)) {
+    const b = await idb.get('blobs', take.id); if (!b) return null;
+    takeUrls.set(take.id, URL.createObjectURL(b));
+  }
+  return takeUrls.get(take.id);
 }
-function playFallback(part) {                    // 디코딩이 안 되는 브라우저: 자르기 없이 통째 재생
-  return new Promise(async res => {
-    const b = await idb.get('blobs', part.id);
-    if (!b) return res();
-    const url = URL.createObjectURL(b);
-    fbAudio = new Audio(url);
-    fbAudio.onended = fbAudio.onerror = () => { URL.revokeObjectURL(url); res(); };
-    fbAudio.play().catch(res);
-  });
+async function loadTake(take) {
+  const url = await takeUrl(take); if (!url) return false;
+  if (player.dataset.take !== take.id) {
+    player.src = url; player.dataset.take = take.id;
+    await once(player, 'loadedmetadata');
+  }
+  if (!scanned.has(take.id)) {
+    scanned.add(take.id);
+    if (!isFinite(player.duration)) {          // 녹음 파일에 길이 정보가 없을 때: 한 번 끝까지 훑어 길이를 알아내야 앞뒤로 옮길 수 있음
+      player.currentTime = 1e101;
+      await once(player, 'timeupdate', 5000);
+      player.currentTime = 0;
+      await once(player, 'seeked', 2000);
+    }
+  }
+  return true;
 }
-
-async function playSeg(seg, fromMs) {
+async function playRange(take, a, b, segId = null) {
   if (S.session) return toast('녹음 중에는 재생할 수 없습니다. 녹음을 끝낸 뒤 눌러 주세요.');
   stopPlay(false);
   const token = ++playToken;
-  playingId = seg.id; S.selSeg = seg.id;
+  playingId = segId; if (segId) S.selSeg = segId;
   refreshSegments();
-  const [a, b] = segWin(seg);
-  const start = fromMs == null ? a : Math.min(Math.max(fromMs, a), Math.max(b - 200, a));
-  ac ||= new (window.AudioContext || window.webkitAudioContext)();
-  try { if (ac.state === 'suspended') await ac.resume(); } catch {}
-  let off = 0;
-  for (const p of seg.parts) {
-    const pa = off, pb = off + p.durationMs; off = pb;
-    if (pb <= start || pa >= b) continue;
-    const from = Math.max(start, pa) - pa, to = Math.min(b, pb) - pa;
-    let buf = null, failed = false;
-    try { buf = await getBuf(p); } catch { failed = true; }
-    if (token !== playToken) return;
-    if (failed) { await playFallback(p); if (token !== playToken) return; continue; }
-    if (!buf) continue;
-    const dur = Math.min((to - from) / 1000, buf.duration - from / 1000);
-    if (dur <= 0) continue;
-    await new Promise(res => {
-      const src = ac.createBufferSource();
-      src.buffer = buf; src.connect(ac.destination);
-      curSrc = src; playInfo = { seg, ctx0: ac.currentTime, base: pa + from };
-      src.onended = res;
-      src.start(0, from / 1000, dur);
-      cancelAnimationFrame(raf); raf = requestAnimationFrame(tickHead);
-    });
-    if (token !== playToken) return;
-  }
-  if (token === playToken) stopPlay();
+  const ok = await loadTake(take);
+  if (token !== playToken) return;
+  if (!ok) { toast('녹음 파일을 찾지 못했습니다'); playingId = null; refreshSegments(); return; }
+  player.currentTime = a / 1000;
+  await once(player, 'seeked', 3000);
+  if (token !== playToken) return;
+  try { await player.play(); } catch { if (token === playToken) stopPlay(); return; }
+  if (token !== playToken) return;
+  playInfo = { take, a, b };
+  clearInterval(playTimer); playTimer = setInterval(tickPlay, 40);
 }
+function playSeg(seg) {
+  const take = takeById(seg.takeId);
+  if (!take) return toast('이 구간의 녹음 파일을 찾지 못했습니다');
+  return playRange(take, seg.a, seg.b, seg.id);
+}
+function playCaption(c) {
+  const take = c.takeId && takeById(c.takeId); if (!take) return;
+  const seg = sortedSegs().find(s => s.takeId === take.id && c.takeMs >= s.a && c.takeMs < s.b);
+  playRange(take, c.takeMs, seg ? seg.b : Math.min(take.durationMs, c.takeMs + 30000), seg?.id || null);
+}
+function tickPlay() {
+  if (!playInfo) return;
+  const ms = player.currentTime * 1000;
+  if (ms >= playInfo.b - 20 || player.ended) return stopPlay();
+  updateHead(ms);
+}
+player.onended = () => { if (playInfo) stopPlay(); };
 function stopPlay(redraw = true) {
   playToken++;
-  try { curSrc?.stop(); } catch {}
-  curSrc = null; playInfo = null;
-  try { fbAudio?.pause(); } catch {}
-  fbAudio = null; playingId = null;
-  cancelAnimationFrame(raf); $('tlHead').style.display = 'none';
+  try { player.pause(); } catch {}
+  playInfo = null; playingId = null; clearInterval(playTimer);
+  $('tlHead').style.display = 'none';
   if (redraw) refreshSegments();
 }
+function updateHead(ms) {
+  const h = $('tlHead');
+  if (!tlSel || !playInfo || playInfo.take.id !== tlSel.take.id) { h.style.display = 'none'; return; }
+  const p = tlPct(ms);
+  h.style.display = p < 0 || p > 100 ? 'none' : 'block'; h.style.left = p + '%';
+}
 
-/* ── 하단 타임라인: 전체 녹음을 순서대로, 선택 구간의 시작·끝 동그라미 ── */
-let tlSel = null;
+/* ── 하단 타임라인 ────────────────────────────────────────────
+      위 가는 줄 = 전체 녹음, 아래 = 지금 확대해서 보고 있는 범위(tlView)
+      구간을 고르면 그 구간이 화면에 꽉 차게 확대됩니다.                  */
+let tlSel = null, tlView = null, tlAnim = 0;
+const zoomed = () => !!(tlSel && tlView && tlView.b - tlView.a < tlSel.total - 1);
+const fmtT = ms => { const t = Math.round(ms / 100); return `${pad(Math.floor(t / 600))}:${pad(Math.floor(t / 10) % 60)}.${t % 10}`; };
+const tlPct = ms => (ms - tlView.a) / (tlView.b - tlView.a) * 100;
+const tlMs = clientX => { const r = $('tlTrack').getBoundingClientRect(); return tlView.a + clamp((clientX - r.left) / r.width, 0, 1) * (tlView.b - tlView.a); };
+
 function renderTimeline() {
   const tl = $('timeline'), segs = sortedSegs();
-  const show = $('recZone').classList.contains('open') && segs.length > 0 && !!S.pdf;
+  const show = $('recZone').classList.contains('open') && segs.length > 0 && !!S.pdf && !S.session;
   tl.hidden = !show; tlSel = null;
-  if (!show) return;
+  if (!show) { cancelAnimationFrame(tlAnim); return; }
   if (!segs.some(s => s.id === S.selSeg)) S.selSeg = (segs.find(s => s.pid === pidAt()) || segs[0]).id;
-  const total = segs.reduce((a, s) => a + segFull(s), 0) || 1, track = $('tlTrack');
-  track.querySelectorAll('.tl-blk').forEach(n => n.remove());
-  let off = 0;
+  const sel = segs.find(s => s.id === S.selSeg), take = takeById(sel.takeId);
+  if (!take) { tl.hidden = true; return; }
+  const total = Math.max(take.durationMs, 1), clip = $('tlClip'), over = $('tlOver');
+  if (!tlView || tlView.take !== take.id) { cancelAnimationFrame(tlAnim); tlView = { take: take.id, a: 0, b: total }; }
+  clip.querySelectorAll('.tl-blk').forEach(n => n.remove()); over.querySelectorAll('.o').forEach(n => n.remove());
+  const list = [];
   segs.forEach((s, i) => {
-    const f = segFull(s), d = document.createElement('button');
-    d.className = 'tl-blk' + (s.id === S.selSeg ? ' sel' : '');
-    d.style.left = (off / total * 100) + '%'; d.style.width = (f / total * 100) + '%';
-    d.setAttribute('aria-label', `${segName(s, i + 1)} 선택`); d.title = `${segName(s, i + 1)} · ${posOf(s.pid)}쪽`;
-    d.onclick = () => selectSeg(s, false);
-    track.insertBefore(d, $('tlWin'));
-    if (s.id === S.selSeg) tlSel = { seg: s, off, full: f, total, idx: i + 1 };
-    off += f;
+    if (s.takeId !== take.id) return;
+    const d = document.createElement('button'), o = document.createElement('span'), on = s.id === S.selSeg;
+    d.className = 'tl-blk' + (on ? ' sel' : ''); o.className = 'o' + (on ? ' sel' : '');
+    d.setAttribute('aria-label', `${segName(s, i + 1)} 선택`);
+    d.title = on && zoomed() ? '누른 지점부터 듣기' : `${segName(s, i + 1)} · ${posOf(s.pid)}쪽 (누르면 확대)`;
+    d.onclick = e => {
+      if (s.id === S.selSeg && zoomed() && e.detail) playRange(take, Math.min(tlMs(e.clientX), s.b - 200), s.b, s.id);
+      else selectSeg(s, false);
+    };
+    clip.insertBefore(d, $('tlWin')); over.insertBefore(o, $('tlPort')); list.push({ s, d, o });
   });
-  $('tlPlay').textContent = playingId === S.selSeg ? '■' : '▶';
-  placeHandles();
+  tlSel = { seg: sel, take, total, idx: segs.indexOf(sel) + 1, list };
+  $('tlPlay').textContent = playingId === sel.id ? '■' : '▶';
+  paintTimeline();
 }
-function placeHandles() {
+const TICKS = [.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200];
+function paintTimeline() {
   if (!tlSel) return;
-  const { seg, off, total, full, idx } = tlSel, [a, b] = segWin(seg);
-  const pct = ms => ((off + ms) / total * 100) + '%';
-  $('tlA').style.left = pct(a); $('tlB').style.left = pct(b);
-  $('tlWin').style.left = pct(a); $('tlWin').style.width = ((b - a) / total * 100) + '%';
-  $('tlA').setAttribute('aria-valuenow', Math.round(a / 1000)); $('tlB').setAttribute('aria-valuenow', Math.round(b / 1000));
-  $('tlTime').innerHTML = `${esc(segName(seg, idx))} · ${mmss(a)} ~ ${mmss(b)}<small>원본 ${mmss(full)} 중 (${posOf(seg.pid)}쪽)</small>`;
+  const { seg, take, total, idx, list } = tlSel, span = tlView.b - tlView.a, z = zoomed();
+  list.forEach(({ s, d, o }) => {
+    d.style.left = tlPct(s.a) + '%'; d.style.width = (s.b - s.a) / span * 100 + '%';
+    o.style.left = s.a / total * 100 + '%'; o.style.width = (s.b - s.a) / total * 100 + '%';
+  });
+  $('tlPort').style.left = tlView.a / total * 100 + '%'; $('tlPort').style.width = span / total * 100 + '%'; $('tlPort').hidden = !z;
+  $('tlWin').style.left = tlPct(seg.a) + '%'; $('tlWin').style.width = (seg.b - seg.a) / span * 100 + '%';
+  for (const w of ['a', 'b']) {
+    const h = w === 'a' ? $('tlA') : $('tlB'), p = tlPct(seg[w]), n = edgeCtx(seg, w);
+    h.style.left = p + '%'; h.hidden = p < -.5 || p > 100.5;
+    h.classList.toggle('shared', !!n.linked);
+    h.title = n.linked ? (w === 'a' ? '앞 구간의 끝과 함께 움직입니다' : '뒤 구간의 시작과 함께 움직입니다') : '';
+    h.setAttribute('aria-valuemin', 0); h.setAttribute('aria-valuemax', Math.round(total / 1000));
+    h.setAttribute('aria-valuenow', (seg[w] / 1000).toFixed(1)); h.setAttribute('aria-valuetext', fmtT(seg[w]));
+  }
+  const max = Math.max(3, Math.floor($('tlTrack').clientWidth / 70)), step = (TICKS.find(t => span / 1000 / t <= max) || 3600) * 1000;
+  let html = '';
+  for (let t = Math.ceil(tlView.a / step) * step; t <= tlView.b; t += step) html += `<span style="left:${tlPct(t)}%">${step < 1000 ? fmtT(t) : mmss(t)}</span>`;
+  $('tlTicks').innerHTML = html;
+  $('tlTime').innerHTML = `${esc(segName(seg, idx))} · ${fmtT(seg.a)} ~ ${fmtT(seg.b)}<small>길이 ${fmtT(seg.b - seg.a)} · 전체 ${mmss(take.durationMs)} · ${posOf(seg.pid) || '?'}쪽</small>`;
+  $('tlReset').style.visibility = segChanged(seg) ? '' : 'hidden';          // 자리는 유지해 끄는 도중 폭이 변하지 않게
+  $('tlAll').disabled = $('tlOut').disabled = !z; $('tlIn').disabled = span <= 3000;
 }
-function setTrim(which, ms) {
+/* 확대·축소 (부드럽게 이동) */
+function viewTo(a, b, anim = true) {
   if (!tlSel) return;
-  const { seg, full } = tlSel;
-  let [a, b] = segWin(seg);
-  if (which === 'a') a = Math.min(Math.max(0, ms), b - 300); else b = Math.max(Math.min(full, ms), a + 300);
-  seg.trimA = Math.round(a); seg.trimB = b >= full - 1 ? null : Math.round(b);
-  placeHandles();
+  const total = tlSel.total, span = clamp(b - a, Math.min(2000, total), total);
+  a = clamp((a + b) / 2 - span / 2, 0, total - span); b = a + span;
+  cancelAnimationFrame(tlAnim);
+  const v = tlView, a0 = v.a, b0 = v.b, t0 = performance.now();
+  if (!anim || matchMedia('(prefers-reduced-motion:reduce)').matches) { v.a = a; v.b = b; return paintTimeline(); }
+  const f = now => {
+    const k = clamp((now - t0) / 260, 0, 1), e = 1 - Math.pow(1 - k, 3);
+    v.a = a0 + (a - a0) * e; v.b = b0 + (b - b0) * e; paintTimeline();
+    if (k < 1) tlAnim = requestAnimationFrame(f);
+  };
+  tlAnim = requestAnimationFrame(f);
 }
+function zoomSeg(seg) {                          // 앞뒤로 구간 길이의 15%(최소 3초)를 남겨 옆 구간 쪽으로도 끌 수 있게
+  const p = Math.max((seg.b - seg.a) * .15, 3000);
+  viewTo(Math.max(0, seg.a - p), Math.min(tlSel?.total ?? 0, seg.b + p));
+}
+const zoomBy = k => { const c = (tlView.a + tlView.b) / 2, h = (tlView.b - tlView.a) / 2 * k; viewTo(c - h, c + h); };
+$('tlIn').onclick = () => zoomBy(.5);
+$('tlOut').onclick = () => zoomBy(2);
+$('tlAll').onclick = () => viewTo(0, tlSel.total);
+$('tlOver').addEventListener('pointerdown', e => {      // 전체 줄을 누르거나 끌면 보는 위치 이동
+  if (!tlSel || !zoomed()) return;
+  const el = $('tlOver'), mv = ev => {
+    const r = el.getBoundingClientRect(), c = clamp((ev.clientX - r.left) / r.width, 0, 1) * tlSel.total, h = (tlView.b - tlView.a) / 2;
+    viewTo(c - h, c + h, false);
+  };
+  mv(e); trackPointer(el, e, mv, () => {});
+});
+
+/* 경계 옮기기: 앞 구간의 끝과 뒤 구간의 시작은 하나의 점 → 항상 함께 움직이고 절대 겹치지 않음
+   (중간 구간을 지워 틈이 있을 때만 따로 움직이다가, 옆 구간에 닿으면 그때부터 함께 움직임) */
+const MIN_SEG = 300;
+function edgeCtx(seg, which) {
+  const row = S.note.segments.filter(s => s.takeId === seg.takeId).sort((x, y) => x.a - y.a);
+  const o = row[row.indexOf(seg) + (which === 'a' ? -1 : 1)];
+  if (!o) return {};
+  const o0 = which === 'a' ? o.b : o.a;
+  return { o, o0, linked: Math.abs(o0 - seg[which]) <= 1 };
+}
+function moveEdge(seg, which, ms, dur, ctx = edgeCtx(seg, which)) {
+  const { o, o0, linked } = ctx;
+  const lo = which === 'a' ? (o ? o.a + MIN_SEG : 0) : seg.a + MIN_SEG;
+  const hi = which === 'a' ? seg.b - MIN_SEG : (o ? o.b - MIN_SEG : dur);
+  if (lo > hi) return;
+  ms = Math.round(clamp(ms, lo, hi)); seg[which] = ms;
+  if (!o) return;
+  if (which === 'a') o.b = linked ? ms : Math.min(o0, ms);
+  else o.a = linked ? ms : Math.max(o0, ms);
+}
+function edgeDone(takeId) { remapAiCaps(takeId); touch(); refreshSegments(); renderCaps(); }
+
 function dragHandle(h, which) {
   h.addEventListener('pointerdown', e => {
-    e.preventDefault(); h.setPointerCapture(e.pointerId);
-    if (playingId) stopPlay(false);
-    const mv = ev => {
-      if (!tlSel) return;
-      const r = $('tlTrack').getBoundingClientRect();
-      const ms = Math.min(Math.max(ev.clientX - r.left, 0), r.width) / r.width * tlSel.total - tlSel.off;
-      setTrim(which, ms);
-    };
-    const up = () => {
-      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up);
-      touch(); refreshSegments();
-    };
-    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+    if (!tlSel) return;
+    e.preventDefault(); h.focus({ preventScroll: true });
+    if (playingId || playInfo) stopPlay();
+    cancelAnimationFrame(tlAnim);
+    const { seg, take } = tlSel, ctx = edgeCtx(seg, which); let x = null;
+    const apply = () => { moveEdge(seg, which, tlMs(x), take.durationMs, ctx); paintTimeline(); };
+    const pan = setInterval(() => {                      // 가장자리까지 끌면 보는 범위가 따라 움직임
+      if (x === null || !zoomed()) return;
+      const r = $('tlTrack').getBoundingClientRect(), d = x < r.left + 14 ? -1 : x > r.right - 14 ? 1 : 0;
+      if (!d) return;
+      const s = (tlView.b - tlView.a) * .02 * d, k = clamp(s, -tlView.a, tlSel.total - tlView.b);
+      if (k) { tlView.a += k; tlView.b += k; apply(); }
+    }, 40);
+    trackPointer(h, e, ev => { x = ev.clientX; apply(); }, () => { clearInterval(pan); if (x === null) return; edgeDone(take.id); if (zoomed() && (seg.a < tlView.a || seg.b > tlView.b)) zoomSeg(seg); });
   });
-  h.addEventListener('keydown', e => {            // 키보드: ← → 로 0.5초씩
+  h.addEventListener('keydown', e => {            // 키보드: 확대 중 ←→ 0.1초(Shift 1초), 전체 보기 0.5초(Shift 5초)
     if (!tlSel || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
-    const [a, b] = segWin(tlSel.seg);
-    setTrim(which, (which === 'a' ? a : b) + (e.key === 'ArrowRight' ? 500 : -500));
-    touch(); refreshSegments();
+    const step = (zoomed() ? (e.shiftKey ? 1000 : 100) : (e.shiftKey ? 5000 : 500)) * (e.key === 'ArrowRight' ? 1 : -1);
+    moveEdge(tlSel.seg, which, tlSel.seg[which] + step, tlSel.take.durationMs);
+    edgeDone(tlSel.take.id);
   });
 }
 dragHandle($('tlA'), 'a'); dragHandle($('tlB'), 'b');
@@ -1850,14 +2947,73 @@ $('tlPlay').onclick = () => {
   if (!tlSel) return;
   if (playingId === tlSel.seg.id) stopPlay(); else playSeg(tlSel.seg);
 };
-function tickHead() {                            // 재생 위치 표시
-  if (!playInfo || !tlSel || playInfo.seg.id !== tlSel.seg.id) { $('tlHead').style.display = 'none'; }
-  else {
-    const ms = playInfo.base + (ac.currentTime - playInfo.ctx0) * 1000;
-    $('tlHead').style.display = 'block';
-    $('tlHead').style.left = ((tlSel.off + ms) / tlSel.total * 100) + '%';
+$('tlReset').onclick = () => {
+  if (!tlSel) return;
+  const { seg, take } = tlSel;
+  for (const w of ['b', 'a', 'b']) moveEdge(seg, w, seg[w + '0'], take.durationMs);
+  edgeDone(take.id); zoomSeg(seg);
+};
+/* 구간 표시가 없는 빈 곳을 누르면 그 지점부터 이어서 들어 볼 수 있음 */
+$('tlClip').addEventListener('click', e => {
+  if (!tlSel || e.target.closest('.tl-blk')) return;
+  playRange(tlSel.take, tlMs(e.clientX), tlSel.take.durationMs, null);
+});
+
+/* 예전 노트: 겹치거나 살짝 벌어진 경계를 한 점으로 정리 (노트마다 한 번만) */
+function joinEdges(n) {
+  if (n.joined) return false;
+  n.joined = true;
+  for (const id of new Set(n.segments.map(s => s.takeId))) {
+    const row = n.segments.filter(s => s.takeId === id).sort((x, y) => (x.a0 - y.a0) || (x.a - y.a));
+    for (let i = 1; i < row.length; i++) {
+      const p = row[i - 1], q = row[i], gap = q.a - p.b;
+      if (!gap || gap > 10000) continue;
+      const moved = p.b !== p.b0 && q.a === q.a0 ? p.b : q.a !== q.a0 && p.b === p.b0 ? q.a : gap > 0 ? p.b : q.a;
+      const cut = [moved, q.a, p.b, q.a0].find(c => c >= p.a + 100 && c <= q.b - 100);
+      if (cut !== undefined) p.b = q.a = cut;
+    }
   }
-  if (playInfo) raf = requestAnimationFrame(tickHead);
+  return true;
+}
+
+/* ── 옛 버전(구간마다 파일이 따로 있던 노트)을 새 방식으로 변환 ── */
+function migrateNote(n) {
+  n.takes ||= []; n.captions ||= [];
+  const legacy = n.segments.filter(s => s.parts);
+  if (!legacy.length) return false;
+  const out = n.segments.filter(s => !s.parts);
+  for (const s of legacy) {
+    const full = s.parts.reduce((a, p) => a + p.durationMs, 0);
+    const wa = Math.min(Math.max(s.trimA || 0, 0), full), wb = Math.min(s.trimB ?? full, full);
+    let off = 0, first = true; const made = [];
+    for (const p of s.parts) {
+      const pa = off, pb = off + p.durationMs; off = pb;
+      if (!n.takes.some(t => t.id === p.id))
+        n.takes.push({ id: p.id, startedAt: p.startedAt, durationMs: p.durationMs, mime: p.mime || 'audio/webm', file: p.file, driveId: p.driveId || null });
+      const a = Math.max(wa, pa) - pa, b = Math.min(wb, pb) - pa;
+      if (b - a < 100) continue;
+      made.push({ id: first ? s.id : uid(), pid: s.pid || String(s.page), takeId: p.id, a: Math.round(a), b: Math.round(b),
+                  a0: 0, b0: p.durationMs, startedAt: p.startedAt, noteAt: s.noteAt || 0, label: first ? (s.label || '') : '' });
+      first = false;
+    }
+    if (!made.length) {
+      const p = s.parts[0];
+      made.push({ id: s.id, pid: s.pid || String(s.page), takeId: p.id, a: 0, b: p.durationMs, a0: 0, b0: p.durationMs,
+                  startedAt: p.startedAt, noteAt: s.noteAt || 0, label: s.label || '' });
+    }
+    out.push(...made);
+    n.captions.forEach(c => {                     // 이 구간에 연결돼 있던 자막
+      if (c.segId !== s.id || c.takeId) return;
+      let o = 0;
+      for (const p of s.parts) {
+        if ((c.offsetMs || 0) < o + p.durationMs || p === s.parts[s.parts.length - 1]) { c.takeId = p.id; c.takeMs = Math.max(0, Math.round((c.offsetMs || 0) - o)); break; }
+        o += p.durationMs;
+      }
+    });
+  }
+  n.captions.forEach(c => { c.takeId ??= null; c.takeMs ??= 0; delete c.segId; delete c.offsetMs; });
+  n.segments = out;
+  return true;
 }
 
 
@@ -1997,7 +3153,8 @@ async function persistNow() { clearTimeout(persistTimer); if (S.note) await idb.
 
 $('titleInput').oninput = e => { S.note.title = e.target.value.trim(); touch(); };
 $('backBtn').onclick = async () => {
-  if (S.session) await stopSession();
+  if (S.session) await stopSession(true);
+  aiStop(); selectBox(null); setTool(false);
   setCapOn(false); stopPlay(false); stashNotes(); await persistNow();
   S.note = null; S.pdf = null; S.selSeg = null;
   $('liveCap').hidden = true;
@@ -2023,42 +3180,43 @@ $('saveBtn').onclick = async () => {
   const n = S.note; if (!n) return;
   $('saveBtn').disabled = true; $('saveMini').disabled = true; $('saveMini').textContent = '저장 중…';
   try {
-    stashNotes(); await persistNow();
+    delete n._warn; stashNotes(); await persistNow();
     $('saveLog').textContent = '저장 중…';
     if (n.location.type === 'drive') await saveToDrive(n); else await saveToLocal(n);
     n.savedAt = Date.now(); await persistNow();
     const loc = await idb.get('locations', n.location.id);
     if (loc) { loc.usedAt = Date.now(); if (n.location.folderId) loc.folderId = n.location.folderId; await idb.put('locations', loc); }
     $('saveLog').textContent = `저장됨 ${clock(Date.now())}${S.session ? ' · 진행 중인 녹음은 다음 저장에 포함됩니다' : ''}`;
-    toast('저장했습니다');
+    if (n._warn) $('saveLog').textContent += ' · ' + n._warn;
+    toast(n._warn || '저장했습니다');
   } catch (e) {
     $('saveLog').textContent = e.message; toast(e.message);
   } finally { $('saveMini').textContent = '저장'; renderSaveZone(); }
 };
 
+const ANN_NAME = 'lecture_텍스트상자.pdf';
 function buildIndex(n) {
-  const pages = n.pages || [], posIn = pid => posOf(pid, n) || null;
+  const pages = n.pages || [], posIn = pid => posOf(pid, n) || null, iso = t => new Date(t).toISOString();
   const segs = n.segments.slice().sort((a, b) => a.startedAt - b.startedAt);
   return {
-    app: 'StudyPDF', version: 2, title: n.title || '제목 없는 노트',
-    createdAt: new Date(n.createdAt).toISOString(), savedAt: new Date().toISOString(),
+    app: 'StudyPDF', version: 4, title: n.title || '제목 없는 노트',
+    folder: folderNames(n),                              // 이 노트가 들어 있는 폴더 경로 (루트 제외)
+    createdAt: iso(n.createdAt), savedAt: new Date().toISOString(),
     pdf: 'lecture.pdf', pdfPages: S.pdfPages || null, totalPages: pages.length || null,
-    pageMap: pages.map((p, i) => ({ page: i + 1, id: p.id, blank: !!p.blank, pdfPage: p.blank ? null : p.src })),
+    pageMap: pages.map((p, i) => ({ page: i + 1, id: p.id, pdfPage: p.src })),
     settings: { ...settings },
-    notes: n.notes,                                   // 키 = pageMap 의 id
+    notes: n.notes,                                      // 키 = pageMap 의 id
+    textBoxes: (n.boxes || []).map(({ pid, ...b }) => ({ page: posIn(pid), pageId: pid, ...b })),   // 위치·크기는 쪽 대비 비율
+    takes: n.takes.map(t => ({ id: t.id, file: 'audio/' + t.file, durationMs: t.durationMs, startedAt: iso(t.startedAt) })),
     captions: n.captions.slice().sort((a, b) => a.at - b.at).map(c => ({
-      page: posIn(c.pid), pageId: c.pid, at: new Date(c.at).toISOString(), lang: c.lang, text: c.text,
-      segmentId: c.segId || null, segmentOffsetMs: c.segId ? Math.round(c.offsetMs) : null
+      page: posIn(c.pid), pageId: c.pid, at: iso(c.at), lang: c.lang, text: c.text, source: c.ai ? 'ai' : 'live',
+      takeId: c.takeId || null, takeMs: c.takeId ? Math.round(c.takeMs) : null
     })),
-    segments: segs.map(s => {
-      const [a, b] = segWin(s);
-      return {
-        id: s.id, page: posIn(s.pid), pageId: s.pid, label: s.label || '',
-        startedAt: new Date(s.startedAt).toISOString(), noteAt: s.noteAt,
-        durationMs: segFull(s), trimStartMs: a, trimEndMs: b,
-        parts: s.parts.map(p => ({ file: 'audio/' + p.file, durationMs: p.durationMs, startedAt: new Date(p.startedAt).toISOString() }))
-      };
-    })
+    segments: segs.map(s => ({                           // 구간 = 전체 녹음(takeId) 위의 [startMs, endMs]
+      id: s.id, page: posIn(s.pid), pageId: s.pid, label: s.label || '',
+      takeId: s.takeId, startMs: s.a, endMs: s.b, originalStartMs: s.a0, originalEndMs: s.b0,
+      startedAt: iso(s.startedAt), noteAt: s.noteAt
+    }))
   };
 }
 function buildNotesHtml(n) {
@@ -2066,9 +3224,11 @@ function buildNotesHtml(n) {
   const body = pages.map((p, i) => {
     const html = n.notes[p.id];
     const cs = n.captions.filter(c => c.pid === p.id).sort((a, b) => a.at - b.at);
-    if (!html && !cs.length) return '';
-    return `<h2>${i + 1}쪽${p.blank ? ' (빈 페이지)' : ''}</h2>` +
+    const bs = (n.boxes || []).filter(b => b.pid === p.id && b.text.trim()).sort((a, b) => a.y - b.y);
+    if (!html && !cs.length && !bs.length) return '';
+    return `<h2>${i + 1}쪽</h2>` +
       (html ? `<div>${html}</div>` : '') +
+      (bs.length ? `<h3>PDF 위 메모</h3><ul>${bs.map(b => `<li style="white-space:pre-wrap;color:${b.color}">${esc(b.text)}</li>`).join('')}</ul>` : '') +
       (cs.length ? `<h3>자막</h3><ul>${cs.map(c => `<li>${esc(c.text)}</li>`).join('')}</ul>` : '');
   }).filter(Boolean).join('\n');
   return `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>${esc(n.title || '노트')}</title>
@@ -2078,10 +3238,14 @@ ${body}
 </body></html>`;
 }
 
-/* 13-1. 내 컴퓨터 */
+
+/* 13-1. 내 컴퓨터 — 고른 폴더 안에 "트리와 같은 이름의 폴더"를 만들고 그 안에 노트 폴더를 저장 */
 async function writeFile(dir, name, data) {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(data); await w.close();
+}
+async function sameSize(dir, name, size) {            // 이미 같은 크기의 파일이 있으면 다시 쓰지 않음 (긴 녹음 절약)
+  try { return (await (await dir.getFileHandle(name)).getFile()).size === size; } catch { return false; }
 }
 async function saveToLocal(n) {
   const h = n.location.handle;
@@ -2089,15 +3253,19 @@ async function saveToLocal(n) {
   if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted' &&
       (await h.requestPermission({ mode: 'readwrite' })) !== 'granted')
     throw new Error('폴더에 쓰기 권한이 필요합니다. 다시 저장을 눌러 허용해 주세요.');
-  const dir = await h.getDirectoryHandle(safeName(n.title), { create: true });
+  let parent = h;
+  for (const nm of folderNames(n)) parent = await parent.getDirectoryHandle(safeName(nm), { create: true });
+  const dir = await parent.getDirectoryHandle(safeName(n.title), { create: true });
   const pdf = await idb.get('blobs', 'pdf:' + n.id);
-  if (pdf) await writeFile(dir, 'lecture.pdf', pdf);
+  if (pdf && !(await sameSize(dir, 'lecture.pdf', pdf.size))) await writeFile(dir, 'lecture.pdf', pdf);
+  const ann = await tryAnnotated(n, pdf);
+  if (ann) await writeFile(dir, ANN_NAME, ann);
   const audio = await dir.getDirectoryHandle('audio', { create: true });
-  const parts = n.segments.flatMap(s => s.parts);
-  for (let i = 0; i < parts.length; i++) {
-    $('saveLog').textContent = `녹음 저장 중 ${i + 1}/${parts.length}`;
-    const b = await idb.get('blobs', parts[i].id);
-    if (b) await writeFile(audio, parts[i].file, b);
+  const takes = n.takes || [];
+  for (let i = 0; i < takes.length; i++) {
+    $('saveLog').textContent = `녹음 저장 중 ${i + 1}/${takes.length}`;
+    const b = await idb.get('blobs', takes[i].id);
+    if (b && !(await sameSize(audio, takes[i].file, b.size))) await writeFile(audio, takes[i].file, b);
   }
   await writeFile(dir, 'index.json', JSON.stringify(buildIndex(n), null, 2));
   await writeFile(dir, 'notes.html', buildNotesHtml(n));
@@ -2109,10 +3277,14 @@ async function downloadZip(n) {
     s.onload = res; s.onerror = () => rej(new Error('압축 도구를 불러오지 못했습니다'));
     document.head.appendChild(s);
   });
-  const zip = new JSZip(), root = zip.folder(safeName(n.title));
+  const zip = new JSZip();
+  let root = zip;
+  for (const nm of folderNames(n)) root = root.folder(safeName(nm));
+  root = root.folder(safeName(n.title));
   const pdf = await idb.get('blobs', 'pdf:' + n.id); if (pdf) root.file('lecture.pdf', pdf);
-  for (const p of n.segments.flatMap(s => s.parts)) {
-    const b = await idb.get('blobs', p.id); if (b) root.file('audio/' + p.file, b);
+  const ann = await tryAnnotated(n, pdf); if (ann) root.file(ANN_NAME, ann);
+  for (const t of n.takes || []) {
+    const b = await idb.get('blobs', t.id); if (b) root.file('audio/' + t.file, b);
   }
   root.file('index.json', JSON.stringify(buildIndex(n), null, 2));
   root.file('notes.html', buildNotesHtml(n));
@@ -2122,7 +3294,7 @@ async function downloadZip(n) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-/* 13-2. Google Drive */
+/* 13-2. Google Drive — 트리와 같은 이름의 폴더를 드라이브에 만들고, 폴더를 옮기면 드라이브에서도 옮김 */
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 async function gjson(url, opt = {}) {
@@ -2160,19 +3332,28 @@ async function dFolder(name, parent) {
 async function saveToDrive(n) {
   if (!loggedIn()) throw new Error('Google로 로그인한 뒤 저장해 주세요.');
   n.location.folderId ||= await dFolder(n.location.name, 'root');
+  let parent = n.location.folderId;
+  for (const nm of folderNames(n)) parent = await dFolder(safeName(nm), parent);     // 폴더 트리 그대로 만들기
   const title = safeName(n.title);
 
   if (n.drive.folderId) {                       // 사용자가 드라이브에서 지웠는지 확인
     try {
-      const f = await gjson(`${DRIVE}/${n.drive.folderId}?fields=id,trashed,name`);
+      const f = await gjson(`${DRIVE}/${n.drive.folderId}?fields=id,trashed,name,parents`);
       if (f.trashed) n.drive = {};
-      else if (f.name !== title) await gjson(`${DRIVE}/${n.drive.folderId}`,
-        { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: title }) });
+      else {
+        const patch = q => gjson(`${DRIVE}/${n.drive.folderId}${q}`,
+          { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q.includes('addParents') ? {} : { name: title }) });
+        if (!(f.parents || []).includes(parent)) {                                    // 노트를 다른 폴더로 옮겼으면 드라이브에서도 이동
+          const rm = (f.parents || []).join(',');
+          await patch(`?addParents=${parent}${rm ? '&removeParents=' + rm : ''}&fields=id`);
+        }
+        if (f.name !== title) await patch('?fields=id');
+      }
     } catch (e) { if (e.status === 404) n.drive = {}; else throw e; }
   }
   if (!n.drive.folderId) {
-    n.drive = { folderId: await dCreate(title, n.location.folderId) };
-    n.segments.forEach(s => s.parts.forEach(p => { p.driveId = null; }));
+    n.drive = { folderId: await dCreate(title, parent) };
+    (n.takes || []).forEach(t => { t.driveId = null; });
   }
   const folder = n.drive.folderId;
 
@@ -2180,13 +3361,18 @@ async function saveToDrive(n) {
     const pdf = await idb.get('blobs', 'pdf:' + n.id);
     if (pdf) { $('saveLog').textContent = 'PDF 올리는 중…'; n.drive.pdfId = await dCreate('lecture.pdf', folder, pdf, 'application/pdf'); }
   }
-  const todo = n.segments.flatMap(s => s.parts).filter(p => !p.driveId);
+  const annKey = JSON.stringify(n.boxes || []);
+  if (n.drive.annKey !== annKey) {                       // 텍스트 상자가 바뀐 때만 다시 올림
+    const ann = await tryAnnotated(n, await idb.get('blobs', 'pdf:' + n.id));
+    if (ann) { $('saveLog').textContent = '필기 PDF 올리는 중…'; n.drive.annId = await dUpsert(n.drive.annId, ANN_NAME, folder, ann, 'application/pdf'); n.drive.annKey = annKey; }
+  }
+  const todo = (n.takes || []).filter(t => !t.driveId);
   if (todo.length) {
     n.drive.audioId ||= await dCreate('audio', folder);
     for (let i = 0; i < todo.length; i++) {
       $('saveLog').textContent = `녹음 올리는 중 ${i + 1}/${todo.length}`;
       const b = await idb.get('blobs', todo[i].id);
-      if (b) todo[i].driveId = await dCreate(todo[i].file, n.drive.audioId, b, b.type || 'audio/webm');
+      if (b) todo[i].driveId = await dCreate(todo[i].file, n.drive.audioId, b, b.type || todo[i].mime || 'audio/webm');
       await persistNow();
     }
   }
@@ -2204,6 +3390,7 @@ async function saveToDrive(n) {
   sortMode = (await idb.get('kv', 'sort')) || 'created';
   await loadSettings();
   await loadAuth();
+  await loadHomeState();
   Object.assign(layout, (await idb.get('kv', 'layout')) || {});
   applyLayout();
   const cp = (await idb.get('kv', 'cap')) || {};
@@ -2211,6 +3398,7 @@ async function saveToDrive(n) {
   syncCapUI();
   S.view = (await idb.get('kv', 'view')) || 'page';
   initSplitters();
+  await initAi();
   await renderHome();
 })();
 </script>
