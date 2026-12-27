@@ -2254,7 +2254,7 @@ onmessage = async ({ data: m }) => {
       });
       postMessage({ id: m.id, ok: true });
     } else {
-      const r = await asr(m.pcm, { language: m.lang, task: 'transcribe', return_timestamps: true });
+      const r = await asr(m.pcm, { language: m.lang, task: 'transcribe', return_timestamps: true, no_repeat_ngram_size: 5, repetition_penalty: 1.1 });
       postMessage({ id: m.id, ok: true, chunks: r.chunks || [{ text: r.text, timestamp: [0, null] }] });
     }
   } catch (e) { postMessage({ id: m.id, ok: false, error: String(e && e.message || e) }); }
@@ -2316,6 +2316,12 @@ function remapAiCaps(takeId) {                                           // 구�
 }
 const AI_GHOST = /^(시청해 ?주셔서 감사합니다|구독과 좋아요|한글자막 by|MBC 뉴스|Thanks? (you )?for watching)/i;   // 무음에서 모델이 지어내는 문구
 
+/* 같은 말이 4번 넘게 이어지면 모델이 헛돈 것(환각). 한 번만 남기고 헛돌았는지 알려 줌 */
+function deLoop(text) {
+  let looped = false;
+  const out = text.replace(/(.{1,40}?)(?:\s*\1){3,}/gsu, (m, u) => { if (m.length < 16) return m; looped = true; return u; }).trim();
+  return { text: out, looped };
+}
 async function aiTranscribe(note, takes) {
   if (ai.job || !takes.length) return;
   const job = ai.job = { note, stop: false };
@@ -2336,7 +2342,7 @@ async function aiTranscribe(note, takes) {
         while (S.session && !job.stop) { aiShow('녹음이 끝나면 이어서 진행합니다', s / pcm.length * 100); await new Promise(r => setTimeout(r, 700)); }
         halt();
         aiShow(`녹음을 자막으로 바꾸는 중 ${mmss(s / 16)} / ${mmss(pcm.length / 16)}`, s / pcm.length * 100);
-        const e = nextCut(pcm, s), t0 = s / 16, t1 = e / 16, got = [];
+        const e = nextCut(pcm, s), t0 = s / 16, t1 = e / 16, got = []; let bad = false;
         if (e - s > AI_SR * .3 && loud(pcm, s, e) > .004) {
           const cut = pcm.slice(s, e);
           let r;
@@ -2347,7 +2353,8 @@ async function aiTranscribe(note, takes) {
           }
           halt();
           for (const c of r.chunks) {
-            const text = c.text.trim(), a = Math.min(t0 + (c.timestamp[0] || 0) * 1000, t1), b = Math.max(a, Math.min(t0 + (c.timestamp[1] ?? 1e9) * 1000, t1));
+            const fix = deLoop(c.text.trim()); if (fix.looped) { bad = true; continue; }     // 헛돈 문장은 넣지 않음
+            const text = fix.text, a = Math.min(t0 + (c.timestamp[0] || 0) * 1000, t1), b = Math.max(a, Math.min(t0 + (c.timestamp[1] ?? 1e9) * 1000, t1));
             if (!text || AI_GHOST.test(text) || loud(pcm, Math.round(a * 16), Math.max(Math.round(b * 16), Math.round(a * 16) + AI_FR)) < .004) continue;
             repN = text === rep ? repN + 1 : 0; rep = text; if (repN >= 2) continue;        // 같은 말 무한 반복 방지
             const pid = pidForTime(note, t.id, (a + b) / 2); if (!pid) continue;
@@ -2355,8 +2362,10 @@ async function aiTranscribe(note, takes) {
           }
         }
         /* 같은 시간대의 예전 자막(실시간 자막 포함)은 새 결과로 바꿔 넣음 */
-        note.captions = note.captions.filter(c => !(c.takeId === t.id && c.takeMs >= t0 - 1 && c.takeMs < t1 - 1)).concat(got);
-        made += got.length; s = e; t.ai.done = Math.round(s / 16);
+        /* 이번 부분에서 모델이 헛돌았고 예전 자막이 있으면, 예전 것을 그대로 둠 */
+        const same = c => c.takeId === t.id && c.takeMs >= t0 - 1 && c.takeMs < t1 - 1;
+        if (!(bad && note.captions.some(same))) { note.captions = note.captions.filter(c => !same(c)).concat(got); made += got.length; }
+ s = e; t.ai.done = Math.round(s / 16);
         touch(); renderCaps();
       }
       t.ai = { done: t.durationMs, fin: true }; touch();
